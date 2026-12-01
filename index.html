@@ -1,0 +1,2841 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MATH QUEST - 수학, 교과서 밖으로</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    };
+  </script>
+
+  <!-- Pretendard 웹폰트 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+
+  <!-- React & ReactDOM (Production) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone (브라우저에서 JSX 즉시 변환) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons UMD -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#FAF8F5] text-stone-800">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // ============================================================================
+    // Lucide 아이콘 래퍼 컴포넌트 (단일 HTML 환경용)
+    // ============================================================================
+    function LucideIcon({ name, className = "w-4 h-4" }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide && window.lucide.icons[name]) {
+          const svgElement = window.lucide.createElement(window.lucide.icons[name]);
+          svgElement.setAttribute('class', className);
+          ref.current.innerHTML = '';
+          ref.current.appendChild(svgElement);
+        }
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" />;
+    }
+
+    const Compass = (p) => <LucideIcon name="Compass" {...p} />;
+    const Award = (p) => <LucideIcon name="Award" {...p} />;
+    const Trophy = (p) => <LucideIcon name="Trophy" {...p} />;
+    const CheckCircle2 = (p) => <LucideIcon name="CheckCircle2" {...p} />;
+    const Circle = (p) => <LucideIcon name="Circle" {...p} />;
+    const ChevronRight = (p) => <LucideIcon name="ChevronRight" {...p} />;
+    const ChevronLeft = (p) => <LucideIcon name="ChevronLeft" {...p} />;
+    const Moon = (p) => <LucideIcon name="Moon" {...p} />;
+    const Sun = (p) => <LucideIcon name="Sun" {...p} />;
+    const Sparkles = (p) => <LucideIcon name="Sparkles" {...p} />;
+    const BookOpen = (p) => <LucideIcon name="BookOpen" {...p} />;
+    const User = (p) => <LucideIcon name="User" {...p} />;
+    const ShieldCheck = (p) => <LucideIcon name="ShieldCheck" {...p} />;
+    const Lightbulb = (p) => <LucideIcon name="Lightbulb" {...p} />;
+    const ArrowRight = (p) => <LucideIcon name="ArrowRight" {...p} />;
+    const Sliders = (p) => <LucideIcon name="Sliders" {...p} />;
+    const Lock = (p) => <LucideIcon name="Lock" {...p} />;
+    const BarChart3 = (p) => <LucideIcon name="BarChart3" {...p} />;
+    const Printer = (p) => <LucideIcon name="Printer" {...p} />;
+
+    // ============================================================================
+    // 1. 초기 데이터 및 커리큘럼 구성 (중3 수학 1~7단원 전체 데이터)
+    // ============================================================================
+    const BADGES_DATA = [
+      { id: 'unit12', name: '수와 식 마스터', desc: '1·2단원 제곱근과 인수분해 완료', icon: '🔢', color: 'bg-amber-100 text-amber-800 border-amber-300' },
+      { id: 'unit34', name: '방정식·함수 탐험가', desc: '3·4단원 이차방정식과 이차함수 완료', icon: '📈', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+      { id: 'unit56', name: '기하·삼각비 설계자', desc: '5·6단원 삼각비와 원의 성질 완료', icon: '📐', color: 'bg-blue-100 text-blue-800 border-blue-300' },
+      { id: 'unit7', name: '데이터 통계 분석가', desc: '7단원 대푯값과 산포도 완료', icon: '📊', color: 'bg-purple-100 text-purple-800 border-purple-300' },
+      { id: 'master', name: '중3 수학 완전정복', desc: '1~7단원 모든 미션 완주!', icon: '👑', color: 'bg-yellow-100 text-yellow-900 border-yellow-400' },
+    ];
+
+    const MISSIONS_DATA = [
+      // 1단원
+      {
+        id: 1,
+        part: '1단원. 제곱근과 실수',
+        title: '무리수 √n 수직선 작도 실험실',
+        subtitle: '피타고라스 정리와 직각삼각형으로 무리수를 수직선 위에 정확히 찍어라!',
+        difficulty: '★★☆',
+        time: '45분',
+        concept: '제곱근의 뜻과 성질, 무리수와 실수의 수직선 대응',
+        icon: '√',
+        badgeId: 'unit12',
+        interactiveType: 'unit1_sqrt',
+        steps: {
+          think: {
+            question: '√2 = 1.41421356... 처럼 끝없이 이어지는 순환하지 않는 무한소수를 자와 컴퍼스만으로 수직선 위에 오차 없이 정확히 표시할 수 있을까요? 가장 적절한 설명을 고르세요.',
+            options: [
+              '소수점 아래 숫자가 끝없이 이어지므로 수직선 위에는 절대 정확히 표시할 수 없다.',
+              '한 변의 길이가 1인 정사각형의 대각선 길이(√2)를 컴퍼스로 수직선에 옮기면 정확히 표시할 수 있다.',
+              '근삿값 1.41을 자로 재서 눈대중으로 찍으면 정확히 일치한다.',
+              '무리수는 유리수 사이에 자리가 없으므로 수직선 밖에 따로 존재한다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '한 변의 길이가 1인 정사각형의 대각선 길이(빗변)는 피타고라스 정리에 의해 √(1²+1²) = √2가 됩니다. 이를 반지름으로 하는 원을 그리면 수직선 위에 정확히 대응시킬 수 있습니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. 다음 중 옳은 것은?',
+                options: [
+                  '9의 제곱근은 3이다.',
+                  '-√16은 4이다.',
+                  '모든 수의 제곱근은 2개가 있다.',
+                  '√25는 ±5이다.',
+                  '-5는 25의 제곱근이다.'
+                ],
+                correctIndex: 4,
+                explanation: '(-5)² = 25이므로 -5는 25의 음의 제곱근입니다. (① ±3, ② -4, ③ 음수는 없음, ④ 5)'
+              },
+              {
+                q: '2. 다음 중 옳지 않은 것은?',
+                options: [
+                  '(√2)² = 2',
+                  '√36 + (-√12)² = 24',
+                  '√((-13/5)²) = 13/5',
+                  '√(2²) × √((-5/2)²) = 5',
+                  '√49 - √((-10)²) = -3'
+                ],
+                correctIndex: 1,
+                explanation: '√36 + (-√12)² = 6 + 12 = 18이므로 ②번(24)이 옳지 않습니다.'
+              },
+              {
+                q: '3. 한 변의 길이가 √5인 정사각형 ABCD에서 꼭짓점 B가 수직선 위의 2에 위치하고 BC = BP일 때, 점 P(오른쪽)에 대응하는 수는?',
+                options: ['2 + √2', '2 + √5', '3 + √5', '4 + √2', '2 + √10'],
+                correctIndex: 1,
+                explanation: '정사각형의 한 변 BC의 길이가 √5이므로, 점 B(2)에서 오른쪽으로 √5만큼 떨어진 점 P의 좌표는 2 + √5입니다.'
+              },
+              {
+                q: '4. √2 × √40 × √15 = a√3 을 만족시키는 양의 정수 a의 값은?',
+                options: ['5', '10', '15', '20', '40'],
+                correctIndex: 3,
+                explanation: '√(2 × 40 × 15) = √1200 = √(20² × 3) = 20√3 이므로 a = 20입니다.'
+              },
+              {
+                q: '5. 밑변의 길이가 2√5 cm이고 넓이가 4√15 cm²인 삼각형의 높이는 몇 cm인가?',
+                options: ['2√3 cm', '4√3 cm', '2√5 cm', '4√5 cm', '8√3 cm'],
+                correctIndex: 1,
+                explanation: '1/2 × 2√5 × (높이) = 4√15 → √5 × (높이) = 4√15 → 높이 = 4√3 cm입니다.'
+              },
+              {
+                q: '6. √180 / (2√3) = (A√5) / (2√3) = √B 일 때, 두 자연수 A, B의 합 A + B의 값은?',
+                options: ['15', '18', '21', '24', '27'],
+                correctIndex: 2,
+                explanation: '√180 = 6√5이므로 A = 6이고, √180 / √12 = √15이므로 B = 15입니다. 따라서 A + B = 21입니다.'
+              },
+              {
+                q: '7. 다음 식을 간단히 하면?  √18 - 6/√2 + 2/√2 - √2/2',
+                options: ['-√2 / 2', '√2 / 2', '√2', '3√2 / 2', '2√2'],
+                correctIndex: 1,
+                explanation: '3√2 - 3√2 + √2 - (1/2)√2 = (1/2)√2 = √2 / 2 입니다.'
+              },
+              {
+                q: '8. 5 + √2 의 정수 부분을 a, 소수 부분을 b라 할 때, a - b의 값은?',
+                options: ['7 + √2', '7 - √2', '6 + √2', '6 - √2', '5 + √2'],
+                correctIndex: 1,
+                explanation: '1 < √2 < 2 이므로 6 < 5 + √2 < 7입니다. 정수 부분 a = 6, 소수 부분 b = √2 - 1이므로 a - b = 7 - √2 입니다.'
+              },
+              {
+                q: '9. 다음 중 두 실수의 대소 관계가 옳은 것은?',
+                options: [
+                  '5 - √3 > 2 + 3√3',
+                  '2√3 + 1 < √3 - 3',
+                  '3 + √5 > √5 + √10',
+                  '2√2 - 1 > √2 + 1',
+                  '√7 + 2 > 2√7 - 1'
+                ],
+                correctIndex: 4,
+                explanation: '⑤ (√7 + 2) - (2√7 - 1) = 3 - √7 = √9 - √7 > 0 이므로 √7 + 2 > 2√7 - 1 이 옳습니다.'
+              },
+              {
+                q: '10. 제곱근표에서 √3 = 1.732, √30 = 5.477 일 때, 다음 중 옳은 것은?',
+                options: [
+                  '√300 = 173.2',
+                  '√0.3 = 0.1732',
+                  '√0.003 = 0.05477',
+                  '√3000 = 547.7',
+                  '√0.03 = 0.5477'
+                ],
+                correctIndex: 2,
+                explanation: '√0.003 = √(30 / 10000) = √30 / 100 = 5.477 / 100 = 0.05477 이 옳습니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: 수직선 위의 점 P(1)을 기준으로 오른쪽으로 가로 2, 세로 1인 직각삼각형의 빗변만큼 이동한 점 Q의 좌표는?',
+            options: ['1 + √3', '2 + √5', '1 + √5', '1 - √5', '√5'],
+            correctIndex: 2,
+            modelAnswer: '직각삼각형의 빗변 길이는 √(2² + 1²) = √5입니다. 기준점 1에서 오른쪽(+)으로 이동했으므로 점 Q의 좌표는 1 + √5 입니다.'
+          },
+          reflect: {
+            question: '1단원 탐구 정리: 무리수와 실수의 수직선 대응에 대한 설명으로 가장 옳은 것은?',
+            options: [
+              '유리수만으로도 수직선을 빈틈없이 완전히 메울 수 있다.',
+              '모든 무리수는 각각 수직선 위의 한 점에 정확히 대응한다.',
+              '서로 다른 두 무리수 사이에는 유리수가 존재하지 않는다.',
+              '음수의 제곱근은 항상 양수와 음수 2개씩 존재한다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '모든 실수(유리수와 무리수)는 각각 수직선 위의 한 점에 일대일로 대응하며, 수직선은 유리수와 무리수로 완전히 메워집니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '제곱근의 성질을 이해하고 피타고라스 정리를 활용하여 무리수를 수직선 위에 나타낼 수 있다.',
+          prep: '태블릿/PC 실험실 (필요 시 모눈종이 병행)',
+          prompts: [
+            '"빗변이 √10이 되려면 직각을 낀 두 변의 자연수 길이를 어떻게 잡아야 할까요?"',
+            '"기준점이 0이 아니라 2일 때, 왼쪽으로 √2만큼 이동한 점의 좌표는 어떻게 표현할까요?"'
+          ]
+        }
+      },
+
+      // 2단원
+      {
+        id: 2,
+        part: '2단원. 다항식의 곱셈과 인수분해',
+        title: '대수 막대 넓이 모델 탐험실',
+        subtitle: '직사각형의 가로·세로 길이를 조절해 곱셈 공식과 인수분해의 원리를 눈으로 확인하라!',
+        difficulty: '★★☆',
+        time: '45분',
+        concept: '다항식의 곱셈 공식, 인수분해 공식과 넓이 모델',
+        icon: '🧩',
+        badgeId: 'unit12',
+        interactiveType: 'unit2_factor',
+        steps: {
+          think: {
+            question: '(x + 2)(x + 3)을 전개하면 왜 x² + 6이 아니라 가운데에 5x가 생길까요? 가로가 (x+2), 세로가 (x+3)인 직사각형 넓이 모델로 가장 옳은 설명을 고르세요.',
+            options: [
+              'x² 영역과 상수항 6 외에 가로 2·세로 x 직사각형과 가로 x·세로 3 직사각형이 추가로 생기기 때문이다.',
+              '문자 x의 값이 항상 5로 고정되어 있기 때문이다.',
+              '괄호 안의 상수 2와 3을 더한 뒤 x를 한 번만 곱하는 약속 때문이다.',
+              '직사각형의 네 변의 둘레 길이를 모두 더해야 넓이가 되기 때문이다.'
+            ],
+            correctIndex: 0,
+            modelAnswer: '직사각형을 4개의 영역으로 분할하면 x² 1개, x 막대 (2+3)=5개, 단위 정사각형 (2×3)=6개가 만들어져 총 넓이는 x² + 5x + 6이 됩니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. (Ax - 3)(2x + B)를 전개한 식이 6x² + Cx + 15 일 때, 상수 A, B, C에 대하여 A - B + C의 값은?',
+                options: ['-13', '-11', '-9', '-7', '-5'],
+                correctIndex: 0,
+                explanation: '2A = 6 → A = 3, -3B = 15 → B = -5, C = AB - 6 = -15 - 6 = -21입니다. 따라서 A - B + C = 3 - (-5) + (-21) = -13입니다.'
+              },
+              {
+                q: '2. 다음 중 식을 전개했을 때, xy의 계수가 가장 큰 식은?',
+                options: [
+                  '(3x + 2y)²',
+                  '(2x + 5y)(2x - 5y)',
+                  '(x - 2y)(x + 7y)',
+                  '(2x - y)(3x + 4y)',
+                  '(x + 2y)(5x - 2y)'
+                ],
+                correctIndex: 0,
+                explanation: 'xy의 계수는 ① 12, ② 0, ③ 5, ④ 5, ⑤ 8 이므로 ①번(12)이 가장 큽니다.'
+              },
+              {
+                q: '3. (a² + 1/a²)² - (a² - 1/a²)² 을 간단히 하면?',
+                options: ['2', '4', '6', '8', '9'],
+                correctIndex: 1,
+                explanation: '(a⁴ + 2 + 1/a⁴) - (a⁴ - 2 + 1/a⁴) = 4 입니다.'
+              },
+              {
+                q: '4. 다음 중 x² + x - 6 과 xy - x - 2y + 2 의 공통인 인수는?',
+                options: ['x - 1', 'x - 2', 'x + 2', 'x + 3', 'y - 1'],
+                correctIndex: 1,
+                explanation: 'x² + x - 6 = (x + 3)(x - 2)이고, xy - x - 2y + 2 = (x - 2)(y - 1)이므로 공통인 인수는 x - 2 입니다.'
+              },
+              {
+                q: '5. x, y가 자연수일 때, xy - 2x - 2y + 4 = 4 를 만족시키는 순서쌍 (x, y)의 개수는?',
+                options: ['1개', '2개', '3개', '4개', '5개'],
+                correctIndex: 2,
+                explanation: '(x - 2)(y - 2) = 4 이고 x - 2 ≥ -1, y - 2 ≥ -1 인 정수 쌍은 (1, 4), (2, 2), (4, 1)이므로 (x, y)는 (3, 6), (4, 4), (6, 3)의 3개입니다.'
+              },
+              {
+                q: '6. 다항식 x² - 6x + k 가 x + 1 로 나누어떨어질 때, 상수 k의 값은?',
+                options: ['-7', '-5', '5', '6', '7'],
+                correctIndex: 0,
+                explanation: 'x = -1 을 대입하면 (-1)² - 6(-1) + k = 0 → 1 + 6 + k = 0 → k = -7입니다.'
+              },
+              {
+                q: '7. 1 < a < 3 에 대하여 √x = a - 1 일 때, √(x + 6a + 3) + √(x - 4a + 8) 의 값은?',
+                options: ['2', '3', '4', '5', '2a + 1'],
+                correctIndex: 3,
+                explanation: 'x = (a - 1)² = a² - 2a + 1 입니다. √(a² + 4a + 4) + √(a² - 6a + 9) = |a + 2| + |a - 3| = (a + 2) - (a - 3) = 5 입니다.'
+              },
+              {
+                q: '8. a ≠ 1 일 때, (a - 1)x² + (6 - 6a)x + 9a - 9 를 인수분해한 식은?',
+                options: [
+                  '(a - 1)(x + 3)²',
+                  '(a - 1)(x - 3)²',
+                  '(a - 1)(x - 9)²',
+                  '(a + 1)(x - 3)²',
+                  '(a - 1)(x + 3)(x - 3)'
+                ],
+                correctIndex: 1,
+                explanation: '공통인수 (a - 1)로 묶으면 (a - 1)(x² - 6x + 9) = (a - 1)(x - 3)² 입니다.'
+              },
+              {
+                q: '9. -12x² + 27y² 이 a(bx + cy)(bx - cy) 로 인수분해될 때, 세 정수 a, b, c에 대하여 a + b + c 의 값은? (단, b > 0, c > 0)',
+                options: ['0', '1', '2', '3', '4'],
+                correctIndex: 2,
+                explanation: '-12x² + 27y² = -3(4x² - 9y²) = -3(2x + 3y)(2x - 3y) 이므로 a = -3, b = 2, c = 3 입니다. 따라서 a + b + c = 2 입니다.'
+              },
+              {
+                q: '10. x² + Ax + B 를 인수분해하는데 다형이는 상수항을 잘못 보고 (x - 3)(x + 9)로, 예리는 일차항을 잘못 보고 (x - 2)(x + 20)으로 인수분해하였다. 바르게 인수분해한 식은?',
+                options: [
+                  '(x - 4)(x + 10)',
+                  '(x + 4)(x - 10)',
+                  '(x - 5)(x + 8)',
+                  '(x + 5)(x - 8)',
+                  '(x - 2)(x + 20)'
+                ],
+                correctIndex: 0,
+                explanation: '일차항 계수 A = -3 + 9 = 6, 상수항 B = -2 × 20 = -40 이므로 원래 식은 x² + 6x - 40 = (x - 4)(x + 10) 입니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: 인수분해 공식 a² - b² = (a + b)(a - b)를 이용하여 103 × 97 을 계산한 결과는?',
+            options: ['9981', '9991', '9999', '10001', '10009'],
+            correctIndex: 1,
+            modelAnswer: '103 × 97 = (100 + 3)(100 - 3) = 100² - 3² = 10000 - 9 = 9991 입니다.'
+          },
+          reflect: {
+            question: '2단원 탐구 정리: 다항식 x² + (a + b)x + ab 를 인수분해할 때 계수 사이의 관계로 옳은 것은?',
+            options: [
+              '일차항의 계수는 두 수의 곱(ab), 상수항은 두 수의 합(a+b)이다.',
+              '일차항의 계수는 두 수의 합(a+b), 상수항은 두 수의 곱(ab)이다.',
+              '전개와 인수분해는 서로 전혀 관계가 없는 별개의 계산이다.',
+              '완전제곱식 x² + kx + 16 에서 k의 값은 양수 8 하나뿐이다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '전개와 인수분해는 서로 반대 방향의 과정이며, x² + (a+b)x + ab = (x+a)(x+b)에서 일차항의 계수는 합, 상수항은 곱이 됩니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '다항식의 곱셈과 인수분해가 역연산 관계임을 이해하고 다양한 이차식을 인수분해할 수 있다.',
+          prep: '대수 막대 시뮬레이터 조작',
+          prompts: [
+            '"완전제곱식 x² + ax + 25가 되려면 일차항의 계수 a에는 어떤 수들이 올 수 있을까요? (양수와 음수 모두)"'
+          ]
+        }
+      },
+
+      // 3단원
+      {
+        id: 3,
+        part: '3단원. 이차방정식',
+        title: '이차방정식 근의 판별기 실험실',
+        subtitle: '계수 a, b, c를 조절하여 근의 공식과 판별식(b²-4ac)이 근의 개수를 결정하는 비밀을 밝혀라!',
+        difficulty: '★★★',
+        time: '45분',
+        concept: '이차방정식의 풀이, 근의 공식과 근의 개수(판별식)',
+        icon: '⚖️',
+        badgeId: 'unit34',
+        interactiveType: 'unit3_quadratic',
+        steps: {
+          think: {
+            question: '이차방정식 ax² + bx + c = 0 의 해가 2개, 1개(중근), 또는 0개가 되는 이유를 결정하는 핵심 식은 무엇일까요?',
+            options: [
+              '이차항의 계수 a의 부호만으로 근의 개수가 결정된다.',
+              '근의 공식에서 근호(√) 안의 식 b² - 4ac 의 부호에 따라 결정된다.',
+              '상수항 c가 0이면 항상 해가 존재하지 않는다.',
+              '일차항의 계수 b가 짝수이면 항상 중근을 갖는다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '근의 공식 x = (-b ± √(b² - 4ac)) / 2a 에서 근호 안의 식 b² - 4ac가 양수이면 서로 다른 두 근, 0이면 중근(1개), 음수이면 실근이 존재하지 않습니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. 다음 중 x에 대한 이차방정식이 아닌 것은?',
+                options: [
+                  'x² - 3x - 3 = 0',
+                  'x + 2 = x²',
+                  '(x - 1)(x + 9) = 0',
+                  'x² + 3x = 1 - 2x + x²',
+                  '4x² - 1 = 0'
+                ],
+                correctIndex: 3,
+                explanation: '④번은 양변의 x²이 소거되어 5x - 1 = 0 인 일차방정식이 됩니다.'
+              },
+              {
+                q: '2. 방정식 (ax - 3)(2x + 1) = -4x² - 1 이 x에 대한 이차방정식이 되기 위한 상수 a의 조건은?',
+                options: ['a ≠ 0', 'a ≠ 2', 'a ≠ -2', 'a ≠ 4', 'a ≠ -4'],
+                correctIndex: 2,
+                explanation: '좌변을 전개하면 2ax² + (a - 6)x - 3 = -4x² - 1 → (2a + 4)x² + (a - 6)x - 2 = 0 이므로 2a + 4 ≠ 0, 즉 a ≠ -2 입니다.'
+              },
+              {
+                q: '3. 이차방정식 5x² + 4 = 1/4(4x - 2)² 을 x² + ax + b = 0 의 꼴로 나타낼 때, a + b 의 값은?',
+                options: ['-1', '1', '3', '4', '7'],
+                correctIndex: 4,
+                explanation: '5x² + 4 = 4x² - 4x + 1 → x² + 4x + 3 = 0 이므로 a = 4, b = 3 입니다. 따라서 a + b = 7 입니다.'
+              },
+              {
+                q: '4. 이차방정식 (x + 1)(x - 1) = -4x - 5 의 해는?',
+                options: ['x = -2 (중근)', 'x = 2 (중근)', 'x = -2 또는 x = -1', 'x = 1 또는 x = 4', 'x = -4 (중근)'],
+                correctIndex: 0,
+                explanation: 'x² - 1 = -4x - 5 → x² + 4x + 4 = 0 → (x + 2)² = 0 이므로 x = -2 (중근)입니다.'
+              },
+              {
+                q: '5. 두 이차방정식 x² + 6x + p = 0 과 x² - 2(p - 7)x + q = 0 이 모두 중근을 가질 때, 상수 q의 값은?',
+                options: ['0', '1', '4', '16', '25'],
+                correctIndex: 2,
+                explanation: '첫째 식이 중근을 가지므로 p = (6/2)² = 9 입니다. 둘째 식에 대입하면 x² - 4x + q = 0 이므로 중근 조건에 의해 q = (-4/2)² = 4 입니다.'
+              },
+              {
+                q: '6. 이차방정식 x² - 2x = A 의 해가 x = B ± √7 일 때, 유리수 A, B에 대하여 A + B 의 값은?',
+                options: ['3', '4', '5', '6', '7'],
+                correctIndex: 4,
+                explanation: '(x - 1)² = A + 1 → x = 1 ± √(A + 1) 이므로 B = 1, A + 1 = 7 → A = 6 입니다. 따라서 A + B = 7 입니다.'
+              },
+              {
+                q: '7. 이차방정식 9x² - 2 = 0 을 풀면?',
+                options: [
+                  'x = √2 / √3',
+                  'x = ±√2 / √3',
+                  'x = √2 / 3',
+                  'x = ±√2 / 3',
+                  'x = ±√2 / 9'
+                ],
+                correctIndex: 3,
+                explanation: 'x² = 2/9 → x = ±√(2/9) = ±√2 / 3 입니다.'
+              },
+              {
+                q: '8. 높이가 h cm인 원기둥의 반지름의 길이를 3 cm만큼 늘였더니 부피가 처음 원기둥 부피의 4배가 되었다. 처음 원기둥의 반지름의 길이는?',
+                options: ['1 cm', '2 cm', '3 cm', '4 cm', '6 cm'],
+                correctIndex: 2,
+                explanation: 'π(r + 3)²h = 4πr²h → (r + 3)² = 4r² → r + 3 = 2r (r > 0) → r = 3 cm입니다.'
+              },
+              {
+                q: '9. 윗변과 아랫변의 길이의 비가 1 : 4 이고 높이는 윗변의 길이보다 3 cm만큼 긴 사다리꼴의 넓이가 25 cm²일 때, 사다리꼴의 높이는?',
+                options: ['1 cm', '2 cm', '3 cm', '4 cm', '5 cm'],
+                correctIndex: 4,
+                explanation: '윗변 x, 아랫변 4x, 높이 x + 3이라 하면 1/2 × (x + 4x)(x + 3) = 25 → x(x + 3) = 10 → x = 2 cm이므로 높이는 2 + 3 = 5 cm입니다.'
+              },
+              {
+                q: '10. 연속하는 세 자연수가 있다. 제일 큰 수의 제곱은 나머지 두 수를 곱한 것의 2배보다 20이 작다고 할 때, 세 자연수 중 가장 큰 수는?',
+                options: ['6', '7', '8', '9', '10'],
+                correctIndex: 2,
+                explanation: '세 자연수를 x - 1, x, x + 1 이라 하면 (x + 1)² = 2x(x - 1) - 20 → x² - 4x - 21 = 0 → x = 7 이므로 가장 큰 수는 8입니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: 연속하는 두 자연수의 제곱의 합이 61일 때, 이 두 자연수는?',
+            options: ['3과 4', '4와 5', '5와 6', '6과 7', '7과 8'],
+            correctIndex: 2,
+            modelAnswer: 'x² + (x+1)² = 61 → 2x² + 2x - 60 = 0 → x² + x - 30 = 0 → (x+6)(x-5) = 0. x는 자연수이므로 x = 5, 두 자연수는 5와 6입니다.'
+          },
+          reflect: {
+            question: '3단원 탐구 정리: 이차방정식 ax² + bx + c = 0 이 중근을 가질 조건으로 옳은 것은?',
+            options: [
+              'b² - 4ac > 0',
+              'b² - 4ac = 0',
+              'b² - 4ac < 0',
+              'a + b + c = 0'
+            ],
+            correctIndex: 1,
+            modelAnswer: '근의 공식에서 √(b² - 4ac) 부분이 0이 될 때 ±0이 되어 단 하나의 근(중근)을 가지므로 조건은 b² - 4ac = 0 입니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '이차방정식을 인수분해와 근의 공식으로 풀고, b²-4ac의 부호에 따라 근의 개수를 판별할 수 있다.',
+          prep: '계수 조절 시뮬레이터 활용',
+          prompts: [
+            '"a와 c의 부호가 서로 반대이면(ac < 0) 이차방정식은 항상 몇 개의 근을 가질까요?"'
+          ]
+        }
+      },
+
+      // 4단원
+      {
+        id: 4,
+        part: '4단원. 이차함수와 그 그래프',
+        title: '포물선 디자인 스튜디오',
+        subtitle: 'y = a(x - p)² + q 의 계수를 움직여 꼭짓점, 축의 방정식, 폭의 변화를 마스터하라!',
+        difficulty: '★★★',
+        time: '45분',
+        concept: '이차함수의 그래프 성질, 꼭짓점의 좌표와 평행이동',
+        icon: '📈',
+        badgeId: 'unit34',
+        interactiveType: 'unit4_parabola',
+        steps: {
+          think: {
+            question: '이차함수 y = a(x - p)² + q 의 그래프 성질에 대한 설명으로 가장 옳은 것은?',
+            options: [
+              '|a|가 커질수록 포물선의 폭이 넓어지고, 꼭짓점은 (-p, q)이다.',
+              '|a|가 커질수록 포물선의 폭이 좁아지고, 꼭짓점은 (p, q)이다.',
+              'a < 0 이면 아래로 볼록한 모양이 된다.',
+              '축의 방정식은 y = q 이다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '|a|가 클수록 그래프가 y축에 가까워져 폭이 좁아집니다. 또한 x 대신 x-p가 대입되면 x축 방향으로 +p만큼 평행이동하므로 꼭짓점은 (p, q)가 됩니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. 이차함수 y = 2x² 의 그래프를 x축의 방향으로 4만큼 평행이동하였더니 점 (2, k)를 지났다. 상수 k의 값은?',
+                options: ['2', '4', '6', '8', '12'],
+                correctIndex: 3,
+                explanation: '평행이동한 식은 y = 2(x - 4)² 입니다. x = 2 를 대입하면 k = 2(2 - 4)² = 8 입니다.'
+              },
+              {
+                q: '2. 이차함수 y = 4x² 의 그래프는 점 (-2, a)를 지나고, 이차함수 y = bx² 의 그래프와 x축에 대하여 대칭이다. a - b 의 값은?',
+                options: ['17', '18', '19', '20', '21'],
+                correctIndex: 3,
+                explanation: 'x = -2 대입 시 a = 4(-2)² = 16 이고, x축 대칭이므로 b = -4 입니다. 따라서 a - b = 16 - (-4) = 20 입니다.'
+              },
+              {
+                q: '3. 이차함수 y = -1/2 x² + 2x + 1 의 그래프의 꼭짓점의 좌표는?',
+                options: ['(-2, -1)', '(-2, 3)', '(2, -1)', '(2, 3)', '(4, 1)'],
+                correctIndex: 3,
+                explanation: 'y = -1/2(x² - 4x + 4) + 2 + 1 = -1/2(x - 2)² + 3 이므로 꼭짓점은 (2, 3)입니다.'
+              },
+              {
+                q: '4. 이차함수 y = 12x - (1 + 3x)(1 - 3x) 의 그래프의 꼭짓점의 좌표가 (p, q)일 때, q - 9p 의 값은?',
+                options: ['-1', '0', '1', '3', '5'],
+                correctIndex: 2,
+                explanation: 'y = 9x² + 12x - 1 = 9(x + 2/3)² - 5 이므로 p = -2/3, q = -5 입니다. 따라서 q - 9p = -5 - 9(-2/3) = -5 + 6 = 1 입니다.'
+              },
+              {
+                q: '5. 꼭짓점의 좌표가 (-3, 1)이고 y축과 점 (0, 4)에서 만나는 이차함수의 식을 y = a(x - p)² + q 로 나타낼 때, apq 의 값은?',
+                options: ['-1', '-1/3', '0', '1/3', '1'],
+                correctIndex: 0,
+                explanation: 'y = a(x + 3)² + 1 에 (0, 4)를 대입하면 9a + 1 = 4 → a = 1/3 입니다. p = -3, q = 1 이므로 apq = (1/3)(-3)(1) = -1 입니다.'
+              },
+              {
+                q: '6. 이차함수 y = -(x - 1)² + 9 의 그래프에서 꼭짓점을 A, y축 교점을 B, x축 교점을 각각 C, D라 할 때, 사각형 ABCD의 넓이는?',
+                options: ['24', '27', '30', '33', '36'],
+                correctIndex: 2,
+                explanation: 'A(1, 9), B(0, 8), C(-2, 0), D(4, 0)입니다. 사각형 ABCD의 넓이는 8 + 8.5 + 13.5 = 30 입니다.'
+              },
+              {
+                q: '7. 이차함수 y = -1/2(x - p)² - 5 의 축의 방정식이 x = -1 이고, 그래프가 점 (-3, k)를 지날 때, p + k 의 값은?',
+                options: ['-9', '-8', '-7', '-6', '-5'],
+                correctIndex: 1,
+                explanation: '축이 x = -1 이므로 p = -1 입니다. y = -1/2(x + 1)² - 5 에 x = -3 을 대입하면 k = -7 이므로 p + k = -8 입니다.'
+              },
+              {
+                q: '8. 이차함수 y = ax² + q 의 그래프의 꼭짓점이 (0, -4)이고 점 (2, 4)를 지날 때, a - q 의 값은?',
+                options: ['2', '4', '6', '8', '10'],
+                correctIndex: 2,
+                explanation: '꼭짓점이 (0, -4)이므로 q = -4 이고, (2, 4)를 대입하면 4a - 4 = 4 → a = 2 입니다. 따라서 a - q = 6 입니다.'
+              },
+              {
+                q: '9. 이차함수 y = ax² + bx + c 의 그래프의 꼭짓점의 좌표가 (2, 4)이고, y축과 만나는 점이 (0, -2)일 때, abc 의 값은?',
+                options: ['-36', '-18', '18', '24', '36'],
+                correctIndex: 2,
+                explanation: 'y = a(x - 2)² + 4 에 (0, -2)를 대입하면 a = -3/2 입니다. 전개하면 y = -3/2 x² + 6x - 2 이므로 abc = 18 입니다.'
+              },
+              {
+                q: '10. 일차함수 y = ax + b 의 그래프가 두 점 (-2, 0), (0, 4)를 지날 때, 이차함수 y = 1/2 ax² + bx + 3 의 그래프의 꼭짓점의 좌표는?',
+                options: ['(-2, -1)', '(-2, 1)', '(2, -1)', '(2, 1)', '(-1, 2)'],
+                correctIndex: 0,
+                explanation: '일차함수의 기울기 a = 2, y절편 b = 4 입니다. 이차함수 y = x² + 4x + 3 = (x + 2)² - 1 이므로 꼭짓점은 (-2, -1)입니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: 일반형 y = x² - 4x + 7 을 표준형 y = a(x - p)² + q 꼴로 변형했을 때 꼭짓점의 좌표는?',
+            options: ['(-2, 3)', '(2, 3)', '(2, -3)', '(-4, 7)', '(4, 3)'],
+            correctIndex: 1,
+            modelAnswer: 'y = (x² - 4x + 4) - 4 + 7 = (x - 2)² + 3 이므로 꼭짓점의 좌표는 (2, 3)입니다.'
+          },
+          reflect: {
+            question: '4단원 탐구 정리: 이차함수 y = -2(x + 3)² + 5 의 그래프에 대한 설명으로 옳은 것은?',
+            options: [
+              '아래로 볼록하며 꼭짓점은 (3, 5)이다.',
+              '위로 볼록하며 축의 방정식은 x = -3 이다.',
+              'y = -2x² 의 그래프를 x축 방향으로 3만큼 평행이동한 것이다.',
+              'y절편은 5이다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '이차항 계수가 -2(음수)이므로 위로 볼록하며, 꼭짓점은 (-3, 5), 축의 방정식은 x = -3 입니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '이차함수 y = a(x-p)² + q의 그래프를 그리고 꼭짓점, 축의 방정식, 증가·감소 구간을 설명할 수 있다.',
+          prep: '실시간 포물선 좌표평면 탐색기',
+          prompts: [
+            '"꼭짓점이 제2사분면 위에 있으려면 p와 q의 부호는 각각 어떻게 되어야 할까요?"'
+          ]
+        }
+      },
+
+      // 5단원
+      {
+        id: 5,
+        part: '5단원. 삼각비',
+        title: '삼각비 측량 마스터',
+        subtitle: '기준각 A와 빗변의 길이를 조절하여 sin, cos, tan의 비율과 건물 높이를 측정하라!',
+        difficulty: '★★☆',
+        time: '45분',
+        concept: '삼각비의 뜻(sin, cos, tan), 특수각의 삼각비와 활용',
+        icon: '📐',
+        badgeId: 'unit56',
+        interactiveType: 'unit5_trig',
+        steps: {
+          think: {
+            question: '각도가 30°로 똑같은 작은 직각삼각형과 10배 큰 직각삼각형이 있을 때, sin 30°의 값은 어떻게 변할까요?',
+            options: [
+              '삼각형 크기가 10배 커졌으므로 sin 30°도 10배 커진다.',
+              '두 삼각형은 서로 닮음이므로 대응변의 비(높이/빗변)는 항상 1/2로 일정하다.',
+              '빗변의 길이가 길어질수록 sin 30°의 값은 0에 가까워진다.',
+              '삼각형의 넓이에 비례하여 제곱배로 커진다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '직각삼각형에서 한 예각의 크기가 정해지면 삼각형의 크기와 상관없이 모든 직각삼각형은 서로 닮음(AA 닮음)이므로 삼각비의 값은 항상 일정합니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. △ABC에서 AB = 8 cm, BC = 9 cm, ∠B = 120° 일 때, △ABC의 넓이는?',
+                options: ['18 cm²', '18√2 cm²', '18√3 cm²', '36 cm²', '36√3 cm²'],
+                correctIndex: 2,
+                explanation: '둔각삼각형의 넓이 공식 1/2 × 8 × 9 × sin(180° - 120°) = 36 × (√3 / 2) = 18√3 cm²입니다.'
+              },
+              {
+                q: '2. 국기 게양대로부터 5 m 떨어진 A지점에서 꼭대기를 올려다본 각도가 48°이다. 게양대의 높이는 소수 첫째 자리까지 반올림하면 몇 m인가? (단, tan 48° = 1.1106)',
+                options: ['3.3 m', '3.7 m', '5.0 m', '5.6 m', '6.1 m'],
+                correctIndex: 3,
+                explanation: '높이 = 5 × tan 48° = 5 × 1.1106 = 5.553 m 이므로 소수 첫째 자리까지 반올림하면 5.6 m입니다.'
+              },
+              {
+                q: '3. sin 60° cos 30° - sin² 30° + tan 30° × tan 60° 의 값은?',
+                options: ['1/2', '1', '3/2', '2', '5/2'],
+                correctIndex: 2,
+                explanation: '(√3/2)(√3/2) - (1/2)² + (√3/3)(√3) = 3/4 - 1/4 + 1 = 3/2 입니다.'
+              },
+              {
+                q: '4. 5 cos A - 3 = 0 일 때, sin A × (1 / tan A) 의 값은? (단, 0° < A < 90°)',
+                options: ['3/5', '4/5', '3/4', '4/3', '5/3'],
+                correctIndex: 0,
+                explanation: 'tan A = sin A / cos A 이므로 sin A × (cos A / sin A) = cos A = 3/5 입니다.'
+              },
+              {
+                q: '5. √3 sin A = cos A 일 때, sin A × cos A 의 값은? (단, 0° < A < 90°)',
+                options: ['1/4', '√2 / 4', '√3 / 4', '1/2', '√3 / 2'],
+                correctIndex: 2,
+                explanation: 'tan A = 1 / √3 이므로 ∠A = 30° 입니다. 따라서 sin 30° × cos 30° = (1/2) × (√3/2) = √3 / 4 입니다.'
+              },
+              {
+                q: '6. ∠ABC = ∠BCD = 90°, ∠BAC = 60°, ∠BDC = 45°, CD = √6 cm 일 때, 변 AC의 길이는?',
+                options: ['√2 cm', '2 cm', '2√2 cm', '2√3 cm', '4 cm'],
+                correctIndex: 2,
+                explanation: '△BCD에서 BC = √6 cm입니다. 직각삼각형 ABC에서 sin 60° = BC / AC 이므로 AC = √6 / (√3/2) = 2√2 cm입니다.'
+              },
+              {
+                q: '7. 건물의 높이를 구하기 위해 A지점에서 20 m 떨어진 B지점까지 측량하고 올려다본 각이 30°일 때, 이 건물의 높이는?',
+                options: ['10 m', '20√3 / 3 m', '10√2 m', '10√3 m', '20√3 m'],
+                correctIndex: 1,
+                explanation: '건물 높이 = 20 × tan 30° = 20 × (√3 / 3) = 20√3 / 3 m입니다.'
+              },
+              {
+                q: '8. ∠A = 120°, AB = 10 cm, BC = 16 cm 인 평행사변형 ABCD의 넓이는?',
+                options: ['40 cm²', '40√3 cm²', '80 cm²', '80√2 cm²', '80√3 cm²'],
+                correctIndex: 4,
+                explanation: '평행사변형의 넓이 = 10 × 16 × sin 60° = 160 × (√3/2) = 80√3 cm²입니다.'
+              },
+              {
+                q: '9. ∠C = 90° 인 직각삼각형 ABC에서 AC = 2, ∠A = 60°, AB = x, BC = y 일 때, √3 x + y 의 값은?',
+                options: ['4√3', '5√3', '6√3', '8', '10'],
+                correctIndex: 2,
+                explanation: 'x = 2 / cos 60° = 4, y = 2 × tan 60° = 2√3 입니다. 따라서 √3(4) + 2√3 = 6√3 입니다.'
+              },
+              {
+                q: '10. ∠C = 90° 인 직각삼각형 ABC에서 AB = 20, ∠A = 48° 일 때, BC의 길이는? (단, sin 48° = 0.7431)',
+                options: ['7.431', '13.382', '13.482', '14.862', '18.537'],
+                correctIndex: 3,
+                explanation: 'BC = 20 × sin 48° = 20 × 0.7431 = 14.862 입니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: 나무로부터 10m 떨어진 지점에서 나무 꼭대기를 올려다본 각도가 60°일 때, 이 나무의 높이는? (눈높이 무시)',
+            options: ['5 m', '10√3 / 3 m', '10 m', '10√2 m', '10√3 m'],
+            correctIndex: 4,
+            modelAnswer: 'tan 60° = 높이 / 10 이므로 높이 = 10 × √3 = 10√3 m (약 17.3m)입니다.'
+          },
+          reflect: {
+            question: '5단원 탐구 정리: 예각 A가 0°에서 90°로 점점 커질 때 삼각비의 값의 변화로 옳은 것은?',
+            options: [
+              'sin A의 값은 점점 작아지고, cos A의 값은 점점 커진다.',
+              'sin A의 값은 점점 커지고, cos A의 값은 점점 작아진다.',
+              'sin A와 cos A 모두 점점 작아진다.',
+              'tan A의 값은 항상 1보다 작다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '예각 A가 0°에서 90°로 증가하면 높이는 길어지고 밑변은 짧아지므로 sin A는 0에서 1까지 증가하고, cos A는 1에서 0까지 감소합니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '삼각비의 뜻을 알고 특수각(30°, 45°, 60°)의 삼각비를 활용하여 거리와 높이를 구할 수 있다.',
+          prep: '직각삼각형 비율 조절 시뮬레이터',
+          prompts: [
+            '"각도 A가 0°에서 90°로 점점 커질 때, sin A는 커지는데 cos A는 왜 작아질까요?"'
+          ]
+        }
+      },
+
+      // 6단원
+      {
+        id: 6,
+        part: '6단원. 원의 성질',
+        title: '원주각과 중심각의 비밀 실험실',
+        subtitle: '원 위의 점 P를 드래그해 움직여도 원주각의 크기가 변하지 않는 기하학적 마법을 확인하라!',
+        difficulty: '★★☆',
+        time: '45분',
+        concept: '원과 직선(접선), 원주각과 중심각의 성질',
+        icon: '⭕',
+        badgeId: 'unit56',
+        interactiveType: 'unit6_circle',
+        steps: {
+          think: {
+            question: '원 위의 두 점 A, B가 고정되어 있을 때, 원 위의 다른 점 P를 움직이면 각 APB(원주각)의 크기는 어떻게 될까요?',
+            options: [
+              '점 P가 A에 가까워질수록 원주각이 커진다.',
+              '점 P의 위치와 관계없이 같은 호 AB에 대한 원주각의 크기는 중심각의 절반으로 항상 일정하다.',
+              '원주각은 항상 중심각의 2배가 된다.',
+              '호 AB가 반원일 때 원주각은 60°이다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '한 호에 대한 원주각의 크기는 그 호에 대한 중심각의 크기의 1/2로 항상 일정합니다! 특히 반원(지름)에 대한 원주각은 항상 90°입니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. 원 O의 반지름의 길이가 6 cm이고, 중심 O에서 현 CD에 내린 수선의 발 P까지 거리가 PO = 2 cm일 때, 현 CD의 길이는?',
+                options: ['8√3 cm', '4√2 cm', '8√2 cm', '4√3 cm', '2√2 cm'],
+                correctIndex: 2,
+                explanation: '직각삼각형 OPC에서 PC = √(6² - 2²) = √32 = 4√2 cm이므로 현 CD = 2 × PC = 8√2 cm입니다.'
+              },
+              {
+                q: '2. 원 O의 중심에서 두 현 AB, AC에 내린 수선의 길이가 OM = ON 으로 같고 ∠B = 80° 일 때, ∠A의 크기는?',
+                options: ['20°', '40°', '50°', '60°', '80°'],
+                correctIndex: 0,
+                explanation: '중심에서 같은 거리에 있는 두 현의 길이는 같으므로 AB = AC 인 이등변삼각형입니다. 따라서 ∠A = 180° - 2 × 80° = 20°입니다.'
+              },
+              {
+                q: '3. 반지름의 길이가 12 cm인 반원 O에서 호 AC에 대한 원주각 ∠OAC = 30° 일 때, 현 AC와 호 AC로 둘러싸인 어두운 부분(활꼴)의 넓이는?',
+                options: ['24π - 36√3 cm²', '48π - 36√3 cm²', '24π - 18√3 cm²', '48π - 72√3 cm²', '12π - 18√3 cm²'],
+                correctIndex: 1,
+                explanation: '중심각 ∠AOC = 120° 입니다. 부채꼴 OAC 넓이(48π)에서 △OAC 넓이(36√3)를 빼면 48π - 36√3 cm²입니다.'
+              },
+              {
+                q: '4. PA, PB가 원 O의 접선이고 두 점 A, B가 접점이다. AO = 6 cm, ∠P = 30° 일 때, 사각형 PAOB에서 부채꼴 OAB를 제외한 어두운 부분의 넓이는?',
+                options: ['18√3 - 6π cm²', '36√3 - 15π cm²', '36√3 - 12π cm²', '18√3 - 15π cm²', '36 - 15π cm²'],
+                correctIndex: 1,
+                explanation: '두 직각삼각형 넓이 합 = 36√3 이고, 중심각 150° 부채꼴 넓이 = 15π 이므로 36√3 - 15π cm²입니다.'
+              },
+              {
+                q: '5. 반지름의 길이가 6인 원 O에서 XY는 지름이고 두 현 AB, XY의 교점을 P라 하자. ∠XPA = 30°, AP = a, BP = b, ab = 30 일 때, a² + b² 의 값은?',
+                options: ['64', '72', '84', '96', '108'],
+                correctIndex: 1,
+                explanation: '피타고라스 정리로 (a+b)²/4 + (a-b)²/4 = 6² → (a² + b²)/2 = 36 → a² + b² = 72 입니다.'
+              },
+              {
+                q: '6. △ABC의 내접원 I의 반지름의 길이가 3 cm이고, △ABC의 넓이가 24 cm²일 때, △ABC의 둘레의 길이는?',
+                options: ['12 cm', '14 cm', '16 cm', '18 cm', '20 cm'],
+                correctIndex: 2,
+                explanation: '삼각형 넓이 = 1/2 × r × (둘레) → 24 = 1/2 × 3 × (둘레) → 둘레 = 16 cm입니다.'
+              },
+              {
+                q: '7. 직선 EF가 원의 접선(접점 C)이고 내접사각형 ABCD에서 ∠BAD = 110°, ∠BDC = 40° 일 때, ∠DCF의 크기는?',
+                options: ['60°', '65°', '70°', '75°', '80°'],
+                correctIndex: 2,
+                explanation: '내접사각형 대각 성질로 ∠BCD = 70°, △BCD에서 ∠DBC = 70° 입니다. 접선과 현이 이루는 각에 의해 ∠DCF = 70° 입니다.'
+              },
+              {
+                q: '8. 직선 DT가 점 B를 접점으로 하는 원 O의 접선이고 지름 AD를 지나며 ∠TBC = 55° 일 때, 호 BD에 대한 원주각 ∠x의 크기는?',
+                options: ['25°', '30°', '35°', '40°', '45°'],
+                correctIndex: 2,
+                explanation: '∠BAC = 55°, ∠ABD = 90°이므로 △ABD에서 ∠ADB = 35°입니다.'
+              },
+              {
+                q: '9. 직선 l이 원의 접선이고, 원에 내접하는 삼각형의 두 각이 85°, 50°일 때 접선과 현이 이루는 예각 ∠x의 크기는?',
+                options: ['35°', '40°', '45°', '50°', '85°'],
+                correctIndex: 2,
+                explanation: '삼각형의 나머지 한 내각은 180° - (85° + 50°) = 45°이므로 접선과 현이 이루는 각 ∠x = 45°입니다.'
+              },
+              {
+                q: '10. AD, BC, DC가 AB를 지름으로 하는 반원 O의 접선이고, DE = 4 cm, BC = 9 cm일 때, 사다리꼴 ABCD의 넓이는?',
+                options: ['54 cm²', '65 cm²', '72 cm²', '78 cm²', '84 cm²'],
+                correctIndex: 3,
+                explanation: 'CD = 13 cm, 높이 AB = √(13² - 5²) = 12 cm이므로 넓이는 1/2 × (4 + 9) × 12 = 78 cm²입니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: 원에 내접하는 사각형 ABCD에서 ∠A = 82° 일 때, 마주 보는 대각 ∠C의 크기는?',
+            options: ['82°', '88°', '90°', '98°', '108°'],
+            correctIndex: 3,
+            modelAnswer: '원에 내접하는 사각형에서 한 쌍의 대각의 크기의 합은 180°(중심각 360°의 절반)이므로 ∠C = 180° - 82° = 98°입니다.'
+          },
+          reflect: {
+            question: '6단원 탐구 정리: 원의 성질에 대한 설명으로 옳지 않은 것은?',
+            options: [
+              '한 원에서 중심으로부터 같은 거리에 있는 두 현의 길이는 같다.',
+              '원 밖의 한 점에서 그 원에 그은 두 접선의 길이는 같다.',
+              '반원에 대한 원주각의 크기는 항상 90°이다.',
+              '원에 내접하는 사각형의 이웃하는 두 내각의 합은 항상 180°이다.'
+            ],
+            correctIndex: 3,
+            modelAnswer: '원에 내접하는 사각형에서 합이 180°가 되는 것은 이웃하는 각이 아니라 마주 보는 한 쌍의 대각입니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '원주각과 중심각의 관계를 이해하고 원에 내접하는 사각형의 성질을 설명할 수 있다.',
+          prep: '인터랙티브 원주각 실험기',
+          prompts: [
+            '"축구 선수가 페널티 에어리어에서 슛을 쏠 때, 골대를 바라보는 각도(원주각)가 가장 넓어지는 위치는 어디일까요?"'
+          ]
+        }
+      },
+
+      // 7단원
+      {
+        id: 7,
+        part: '7단원. 통계',
+        title: '대푯값과 산포도 데이터 실험실',
+        subtitle: '극단적인 이상치(이상값)를 추가했을 때 평균·중앙값·표준편차가 어떻게 흔들리는지 분석하라!',
+        difficulty: '★★☆',
+        time: '45분',
+        concept: '대푯값(평균, 중앙값, 최빈값)과 산포도(분산, 표준편차)',
+        icon: '📊',
+        badgeId: 'unit7',
+        interactiveType: 'unit7_stats',
+        steps: {
+          think: {
+            question: '5명의 용돈이 각각 2만 원, 2만 원, 3만 원, 3만 원, 100만 원일 때, 이 모둠의 보통 용돈 수준을 가장 잘 나타내는 대푯값은 무엇일까요?',
+            options: [
+              '평균 (22만 원) - 모든 자료를 다 더해서 나누었기 때문',
+              '중앙값 (3만 원) - 100만 원이라는 극단적 이상치의 영향을 받지 않기 때문',
+              '최빈값 (100만 원) - 가장 큰 금액이기 때문',
+              '분산 - 흩어진 정도를 나타내기 때문'
+            ],
+            correctIndex: 1,
+            modelAnswer: '자료에 매우 크거나 작은 극단적인 값(이상치)이 있을 때는 평균이 크게 왜곡되므로, 자료를 크기순으로 나열했을 때 한가운데 위치한 중앙값이 대푯값으로 훨씬 적절합니다.'
+          },
+          solve: {
+            questions: [
+              {
+                q: '1. 학생 20명의 영어 성적 상대도수분포표에서 계급이 45~55(0.1), 55~65(0.2), 65~75(0.3), 75~85(0.25), 85~95(0.15)일 때, 평균을 a점, 중앙값이 속한 계급의 계급값을 b점이라 하면 a + b 의 값은?',
+                options: ['140.5', '141.5', '142.5', '143.5', '145'],
+                correctIndex: 1,
+                explanation: '평균 a = 71.5점이고, 중앙값이 속한 계급(65~75)의 계급값 b = 70점이므로 a + b = 141.5 입니다.'
+              },
+              {
+                q: '2. (가) 변량 19, 12, 15, a, 24의 중앙값은 19이고, (나) 변량 14, 19, a, 21, 22, 28의 중앙값은 20일 때, 자연수 a의 값은?',
+                options: ['18', '19', '20', '21', '22'],
+                correctIndex: 1,
+                explanation: '(가)에서 a ≥ 19 이고, (나)에서 가운데 두 수의 평균 (a + 21) / 2 = 20 이어야 하므로 a = 19 입니다.'
+              },
+              {
+                q: '3. 지난 5일간 담임 선생님의 조례 시간이 각각 11분, 9분, 5분, 6분, 9분일 때, 조례 시간의 분산은?',
+                options: ['4', '4.8', '5', '5.8', '6'],
+                correctIndex: 1,
+                explanation: '평균 = 8분, 편차는 3, 1, -3, -2, 1 이므로 분산 = (9 + 1 + 9 + 4 + 1) ÷ 5 = 4.8 입니다.'
+              },
+              {
+                q: '4. 길이가 20 cm인 철사줄 5개로 직사각형 5개를 만들었다. 가로 길이의 평균이 5 cm, 표준편차가 2 cm일 때, 직사각형 넓이의 평균은?',
+                options: ['21 cm²', '22 cm²', '23 cm²', '24 cm²', '25 cm²'],
+                correctIndex: 0,
+                explanation: '넓이 평균 = 10(평균) - (평균² + 분산) = 50 - (25 + 4) = 21 cm²입니다.'
+              },
+              {
+                q: '5. 7개의 자료 x₁, x₂, …, x₇ 의 평균이 4일 때, x₈ = 6, x₉ = 9, x₁₀ = 12 를 합한 10개 자료의 평균은?',
+                options: ['5.0', '5.2', '5.5', '5.8', '6.0'],
+                correctIndex: 2,
+                explanation: '(28 + 6 + 9 + 12) ÷ 10 = 55 ÷ 10 = 5.5 입니다.'
+              },
+              {
+                q: '6. 변량 a, b, c 의 평균이 5이고 분산이 4일 때, 2a + 3, 2b + 3, 2c + 3 의 표준편차는?',
+                options: ['2', '4', '6', '8', '11'],
+                correctIndex: 1,
+                explanation: '원래 표준편차는 √4 = 2 이므로 모든 변량에 2를 곱하고 3을 더하면 표준편차는 4가 됩니다.'
+              },
+              {
+                q: '7. 5개의 변량 6, 9, 5, 7, 8 의 분산은 얼마인가?',
+                options: ['1.6', '2', '2.4', '3', '4'],
+                correctIndex: 1,
+                explanation: '평균 = 7, 편차 -1, 2, -2, 0, 1 의 제곱의 평균 = 10 ÷ 5 = 2 입니다.'
+              },
+              {
+                q: '8. 10명의 수학 쪽지 시험 점수가 6점(1명), 7점(2명), 8점(4명), 9점(2명), 10점(1명)일 때, 이 자료의 표준편차는?',
+                options: ['1점', '√1.2점', '√1.4점', '√1.6점', '2점'],
+                correctIndex: 1,
+                explanation: '평균 = 8점이고 분산 = 12 ÷ 10 = 1.2 이므로 표준편차는 √1.2점입니다.'
+              },
+              {
+                q: '9. 키(x축)와 몸무게(y축)의 산점도에서 키가 가장 작으면서 몸무게가 가장 많이 나가는 왼쪽 위 영역에 위치한 학생은 누구인가?',
+                options: ['병권', '동완', '성만', '동현', '승민'],
+                correctIndex: 0,
+                explanation: '산점도에서 키(x)에 비해 몸무게(y)가 가장 위쪽에 위치한 학생은 병권입니다.'
+              },
+              {
+                q: '10. 두 차례(1차 x점, 2차 y점) 수학 수행평가 산점도(총 10명)에 대한 설명으로 옳은 것은?',
+                options: [
+                  '점수에 변화가 없는 사람은 5명이다.',
+                  '1차에서 얻은 점수의 평균은 8.5이다.',
+                  '1차와 2차 사이에는 음의 상관관계가 있다.',
+                  '1차보다 2차에서 낮은 점수를 얻은 학생은 2명이다.',
+                  '1차와 2차 점수 중 적어도 하나는 9점 이상인 사람은 7명이다.'
+                ],
+                correctIndex: 3,
+                explanation: '1차보다 2차 점수가 낮은(x > y) 학생은 (9,8)과 (10,8)의 2명입니다.'
+              }
+            ]
+          },
+          challenge: {
+            question: '심화 도전: A반과 B반의 수학 평균이 모두 75점으로 같고, 표준편차는 A반이 4점, B반이 15점일 때 옳은 해석은?',
+            options: [
+              'B반 학생들이 A반 학생들보다 평균 근처에 더 고르게 모여 있다.',
+              'A반 학생들이 B반 학생들보다 평균 근처에 더 고르게 모여 있다.',
+              'A반의 최고 점수가 B반의 최고 점수보다 반드시 높다.',
+              '두 반의 분산은 모두 75로 동일하다.'
+            ],
+            correctIndex: 1,
+            modelAnswer: '표준편차가 작은 A반이 B반보다 학생들의 성적이 평균(75점) 주위에 더 촘촘하게 모여 있어 성적이 고르다고 해석할 수 있습니다.'
+          },
+          reflect: {
+            question: '7단원 탐구 정리: 편차, 분산, 표준편차에 대한 설명으로 옳은 것은?',
+            options: [
+              '모든 변량의 편차의 총합은 항상 1이다.',
+              '편차는 (평균) - (변량)으로 계산한다.',
+              '분산에 음이 아닌 제곱근을 씌운 값이 표준편차이다.',
+              '자료가 평균 주위에 모여 있을수록 표준편차는 커진다.'
+            ],
+            correctIndex: 2,
+            modelAnswer: '편차는 (변량) - (평균)이며 편차의 총합은 항상 0입니다. 편차 제곱의 평균이 분산이고, 분산의 양의 제곱근이 표준편차입니다.'
+          }
+        },
+        teacherGuide: {
+          goal: '자료의 특성에 따라 적절한 대푯값을 선택하고, 편차·분산·표준편차를 구하여 자료의 분포를 해석할 수 있다.',
+          prep: '실시간 데이터 조작 통계 실험실',
+          prompts: [
+            '"모든 변량의 편차를 다 더하면 항상 0이 되는 이유는 무엇일까요?"'
+          ]
+        }
+      }
+    ];
+
+    // ============================================================================
+    // 2. 중3 수학 1~7단원별 인터랙티브 실험실 컴포넌트 (EXPLORE 단계)
+    // ============================================================================
+    function Unit1SqrtLab({ savedData, onSave }) {
+      const [baseX, setBaseX] = useState(savedData?.baseX ?? 2);
+      const [heightY, setHeightY] = useState(savedData?.heightY ?? 1);
+      const [anchor, setAnchor] = useState(savedData?.anchor ?? 0);
+      const [dir, setDir] = useState(savedData?.dir ?? 1);
+
+      const n = baseX * baseX + heightY * heightY;
+      const approx = Math.sqrt(n);
+      const coordVal = anchor + dir * approx;
+
+      useEffect(() => {
+        onSave({ baseX, heightY, anchor, dir });
+      }, [baseX, heightY, anchor, dir]);
+
+      const toSvgX = (val) => 180 + val * 30;
+      const zeroY = 135;
+
+      return (
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-stone-200 dark:border-slate-800">
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1">
+                <span>직각삼각형 밑변 길이</span>
+                <span className="text-emerald-700 dark:text-emerald-400">{baseX}</span>
+              </label>
+              <input type="range" min="1" max="3" value={baseX} onChange={(e) => setBaseX(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1">
+                <span>직각삼각형 높이</span>
+                <span className="text-emerald-700 dark:text-emerald-400">{heightY}</span>
+              </label>
+              <input type="range" min="1" max="3" value={heightY} onChange={(e) => setHeightY(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1">
+                <span>기준점 및 방향</span>
+                <span>{anchor}에서 {dir === 1 ? '오른쪽(+)' : '왼쪽(-)'}</span>
+              </label>
+              <div className="flex gap-1.5">
+                {[-1, 0, 1].map((pt) => (
+                  <button key={pt} onClick={() => setAnchor(pt)} className={`flex-1 py-1 rounded text-xs font-bold border ${anchor === pt ? 'bg-emerald-800 text-white' : ''}`}>
+                    {pt}
+                  </button>
+                ))}
+                <button onClick={() => setDir(dir * -1)} className="px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900">
+                  {dir === 1 ? '→ +' : '← -'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-stone-200 dark:border-slate-800 text-center space-y-2">
+            <svg width="380" height="175" viewBox="0 0 380 175" className="mx-auto max-w-full">
+              <line x1="15" y1={zeroY} x2="365" y2={zeroY} stroke="#78716c" strokeWidth="2" />
+              {[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((tick) => (
+                <g key={tick}>
+                  <line x1={toSvgX(tick)} y1={zeroY - 5} x2={toSvgX(tick)} y2={zeroY + 5} stroke="#78716c" strokeWidth="1.5" />
+                  <text x={toSvgX(tick)} y={zeroY + 20} textAnchor="middle" className="text-[11px] fill-stone-500 font-mono">
+                    {tick}
+                  </text>
+                </g>
+              ))}
+              <polygon
+                points={`${toSvgX(anchor)},${zeroY} ${toSvgX(anchor + dir * baseX)},${zeroY} ${toSvgX(anchor + dir * baseX)},${zeroY - heightY * 30}`}
+                fill="rgba(16, 185, 129, 0.2)"
+                stroke="#065f46"
+                strokeWidth="2"
+              />
+              <path
+                d={`M ${toSvgX(anchor + dir * baseX)},${zeroY - heightY * 30} A ${approx * 30},${approx * 30} 0 0,${dir === 1 ? 1 : 0} ${toSvgX(coordVal)},${zeroY}`}
+                fill="none"
+                stroke="#e11d48"
+                strokeWidth="1.8"
+                strokeDasharray="4,4"
+              />
+              <circle cx={toSvgX(coordVal)} cy={zeroY} r="5.5" fill="#e11d48" />
+              <text x={toSvgX(coordVal)} y={zeroY - 12} textAnchor="middle" className="text-xs font-extrabold fill-rose-600">
+                P
+              </text>
+            </svg>
+
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200">
+              빗변의 길이 = √({baseX}² + {heightY}²) = <span className="text-rose-600 dark:text-rose-400">√{n}</span> (≈ {approx.toFixed(3)})
+              <span className="mx-2">|</span>
+              점 P의 좌표 = <span className="font-mono text-base">{anchor === 0 ? '' : anchor}{dir === 1 ? (anchor === 0 ? '' : ' + ') : ' - '}√{n}</span> (≈ {coordVal.toFixed(3)})
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Unit2FactorLab({ savedData, onSave }) {
+      const [p, setP] = useState(savedData?.p ?? 2);
+      const [q, setQ] = useState(savedData?.q ?? 3);
+
+      useEffect(() => {
+        onSave({ p, q });
+      }, [p, q]);
+
+      const xSize = 110;
+      const pSize = p * 22;
+      const qSize = q * 22;
+
+      return (
+        <div className="grid md:grid-cols-2 gap-4 items-center">
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-stone-200 dark:border-slate-800 flex flex-col items-center">
+            <svg width="240" height="240" viewBox="0 0 240 240" className="max-w-full">
+              <rect x="20" y="20" width={xSize} height={xSize} fill="#065f46" stroke="#fff" strokeWidth="2" />
+              <text x={20 + xSize / 2} y={20 + xSize / 2} textAnchor="middle" fill="#fff" fontWeight="bold" fontSize="14">x²</text>
+              <rect x={20 + xSize} y="20" width={pSize} height={xSize} fill="#10b981" stroke="#fff" strokeWidth="2" />
+              <text x={20 + xSize + pSize / 2} y={20 + xSize / 2} textAnchor="middle" fill="#fff" fontWeight="bold" fontSize="12">{p}x</text>
+              <rect x="20" y={20 + xSize} width={xSize} height={qSize} fill="#34d399" stroke="#fff" strokeWidth="2" />
+              <text x={20 + xSize / 2} y={20 + xSize + qSize / 2 + 4} textAnchor="middle" fill="#064e3b" fontWeight="bold" fontSize="12">{q}x</text>
+              <rect x={20 + xSize} y={20 + xSize} width={pSize} height={qSize} fill="#fbbf24" stroke="#fff" strokeWidth="2" />
+              <text x={20 + xSize + pSize / 2} y={20 + xSize + qSize / 2 + 4} textAnchor="middle" fill="#78350f" fontWeight="bold" fontSize="12">{p * q}</text>
+            </svg>
+          </div>
+
+          <div className="space-y-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-stone-200 dark:border-slate-800">
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1">
+                <span>가로 추가 길이 (a)</span>
+                <span>+{p}</span>
+              </label>
+              <input type="range" min="1" max="4" value={p} onChange={(e) => setP(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1">
+                <span>세로 추가 길이 (b)</span>
+                <span>+{q}</span>
+              </label>
+              <input type="range" min="1" max="4" value={q} onChange={(e) => setQ(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+
+            <div className="p-4 rounded-xl bg-stone-100 dark:bg-slate-800 space-y-2 text-xs sm:text-sm">
+              <div className="font-bold text-emerald-800 dark:text-emerald-400">
+                곱셈 형태 (가로 × 세로): <span className="font-mono">(x + {p})(x + {q})</span>
+              </div>
+              <div className="font-bold text-amber-700 dark:text-amber-400">
+                전개 형태 (4조각 넓이 합): <span className="font-mono">x² + {p + q}x + {p * q}</span>
+              </div>
+              <p className="text-[11px] text-stone-500 pt-1">
+                일차항의 계수 <strong>{p + q}</strong>는 두 수의 <strong>합({p}+{q})</strong>, 상수항 <strong>{p * q}</strong>는 두 수의 <strong>곱({p}×{q})</strong>이 됩니다!
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Unit3QuadraticLab({ savedData, onSave }) {
+      const [a, setA] = useState(savedData?.a ?? 1);
+      const [b, setB] = useState(savedData?.b ?? -4);
+      const [c, setC] = useState(savedData?.c ?? 3);
+
+      useEffect(() => {
+        onSave({ a, b, c });
+      }, [a, b, c]);
+
+      const disc = b * b - 4 * a * c;
+      let rootStatus = '';
+      let rootsText = '';
+
+      if (disc > 0) {
+        const r1 = ((-b - Math.sqrt(disc)) / (2 * a)).toFixed(2);
+        const r2 = ((-b + Math.sqrt(disc)) / (2 * a)).toFixed(2);
+        rootStatus = '서로 다른 두 근 (2개)';
+        rootsText = `x = ${r1} 또는 x = ${r2}`;
+      } else if (disc === 0) {
+        const r = (-b / (2 * a)).toFixed(2);
+        rootStatus = '중근 (1개)';
+        rootsText = `x = ${r} (중근)`;
+      } else {
+        rootStatus = '실근이 없다 (0개)';
+        rootsText = '근호 안이 음수이므로 실수 범위에서 해가 존재하지 않습니다.';
+      }
+
+      return (
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl bg-stone-900 text-white text-center font-mono text-lg sm:text-xl font-bold">
+            {a === 1 ? '' : a === -1 ? '-' : a}x² {b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`}x {c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`} = 0
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-stone-200 dark:border-slate-800">
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>이차항 계수 a (≠0)</span><span>{a}</span></label>
+              <input type="range" min="1" max="4" value={a} onChange={(e) => setA(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>일차항 계수 b</span><span>{b}</span></label>
+              <input type="range" min="-8" max="8" value={b} onChange={(e) => setB(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>상수항 c</span><span>{c}</span></label>
+              <input type="range" min="-6" max="9" value={c} onChange={(e) => setC(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+          </div>
+
+          <div className={`p-4 rounded-2xl border-2 space-y-1.5 ${
+            disc > 0 ? 'bg-emerald-50 border-emerald-400 text-emerald-950' :
+            disc === 0 ? 'bg-amber-50 border-amber-400 text-amber-950' :
+            'bg-rose-50 border-rose-400 text-rose-950'
+          }`}>
+            <div className="flex justify-between items-center text-sm font-extrabold">
+              <span>근호 안의 식 b² - 4ac = ({b})² - 4({a})({c}) = {disc}</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-white text-xs shadow-xs">{rootStatus}</span>
+            </div>
+            <div className="text-xs sm:text-sm font-mono font-bold pt-1">{rootsText}</div>
+          </div>
+        </div>
+      );
+    }
+
+    function Unit4ParabolaLab({ savedData, onSave }) {
+      const [a, setA] = useState(savedData?.a ?? 1);
+      const [p, setP] = useState(savedData?.p ?? 1);
+      const [q, setQ] = useState(savedData?.q ?? -2);
+
+      useEffect(() => {
+        onSave({ a, p, q });
+      }, [a, p, q]);
+
+      const scale = 22;
+      const cx = 160;
+      const cy = 140;
+
+      const points = [];
+      for (let x = -7; x <= 7; x += 0.25) {
+        const y = a * Math.pow(x - p, 2) + q;
+        const sx = cx + x * scale;
+        const sy = cy - y * scale;
+        if (sy >= -20 && sy <= 300) {
+          points.push(`${sx},${sy}`);
+        }
+      }
+
+      return (
+        <div className="grid md:grid-cols-2 gap-4 items-center">
+          <div className="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-stone-200 dark:border-slate-800 flex justify-center">
+            <svg width="320" height="280" viewBox="0 0 320 280" className="rounded-xl bg-[#FAF8F5] border border-stone-200">
+              <line x1="0" y1={cy} x2="320" y2={cy} stroke="#a8a29e" strokeWidth="1.5" />
+              <line x1={cx} y1="0" x2={cx} y2="280" stroke="#a8a29e" strokeWidth="1.5" />
+              <line x1={cx + p * scale} y1="0" x2={cx + p * scale} y2="280" stroke="#f59e0b" strokeWidth="1.5" strokeDasharray="4,4" />
+              <polyline fill="none" stroke="#065f46" strokeWidth="3" points={points.join(' ')} />
+              <circle cx={cx + p * scale} cy={cy - q * scale} r="5.5" fill="#e11d48" />
+              <text x={cx + p * scale + 8} y={cy - q * scale - 6} className="text-xs font-extrabold fill-rose-600">
+                ({p}, {q})
+              </text>
+            </svg>
+          </div>
+
+          <div className="space-y-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-stone-200 dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-emerald-800 text-white text-center font-mono text-sm font-bold">
+              y = {a}(x {p >= 0 ? `- ${p}` : `+ ${Math.abs(p)}`})² {q >= 0 ? `+ ${q}` : `- ${Math.abs(q)}`}
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>폭과 볼록 방향 (a)</span><span>{a} ({a > 0 ? '아래로 볼록' : '위로 볼록'})</span></label>
+              <input type="range" min="-2" max="2" step="0.5" value={a} onChange={(e) => { const v = Number(e.target.value); if (v !== 0) setA(v); }} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>x축 평행이동 (p)</span><span>{p}</span></label>
+              <input type="range" min="-4" max="4" value={p} onChange={(e) => setP(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>y축 평행이동 (q)</span><span>{q}</span></label>
+              <input type="range" min="-4" max="4" value={q} onChange={(e) => setQ(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div className="text-xs bg-stone-100 dark:bg-slate-800 p-3 rounded-xl space-y-1">
+              <div>• 꼭짓점 좌표: <strong>({p}, {q})</strong></div>
+              <div>• 축의 방정식: <strong>x = {p}</strong></div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Unit5TrigLab({ savedData, onSave }) {
+      const [angle, setAngle] = useState(savedData?.angle ?? 30);
+      const [hyp, setHyp] = useState(savedData?.hyp ?? 10);
+
+      useEffect(() => {
+        onSave({ angle, hyp });
+      }, [angle, hyp]);
+
+      const rad = (angle * Math.PI) / 180;
+      const sinVal = Math.sin(rad);
+      const cosVal = Math.cos(rad);
+      const tanVal = Math.tan(rad);
+
+      const baseLen = (hyp * cosVal).toFixed(2);
+      const heightLen = (hyp * sinVal).toFixed(2);
+
+      const ox = 50;
+      const oy = 185;
+      const drawW = Math.max(40, cosVal * 210);
+      const drawH = Math.max(30, sinVal * 155);
+
+      return (
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-stone-200 dark:border-slate-800">
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>기준각 ∠A 크기 조절</span><span>{angle}°</span></label>
+              <input type="range" min="15" max="75" step="5" value={angle} onChange={(e) => setAngle(Number(e.target.value))} className="w-full accent-emerald-700" />
+              <div className="flex gap-1.5 mt-1.5">
+                {[30, 45, 60].map((sp) => (
+                  <button key={sp} onClick={() => setAngle(sp)} className={`px-2.5 py-1 rounded text-xs font-bold border ${angle === sp ? 'bg-emerald-800 text-white' : ''}`}>
+                    특수각 {sp}°
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>빗변의 길이 (삼각형 크기)</span><span>{hyp} m</span></label>
+              <input type="range" min="5" max="30" step="5" value={hyp} onChange={(e) => setHyp(Number(e.target.value))} className="w-full accent-emerald-700" />
+              <p className="text-[11px] text-stone-400 mt-1.5">빗변 길이를 바꿔도 sin, cos, tan 비율은 변하지 않습니다!</p>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4 items-center bg-white dark:bg-slate-900 p-4 rounded-2xl border border-stone-200 dark:border-slate-800">
+            <svg width="310" height="210" viewBox="0 0 310 210" className="mx-auto max-w-full">
+              <polygon
+                points={`${ox},${oy} ${ox + drawW},${oy} ${ox + drawW},${oy - drawH}`}
+                fill="rgba(6, 95, 70, 0.15)"
+                stroke="#065f46"
+                strokeWidth="2.5"
+              />
+              <rect x={ox + drawW - 12} y={oy - 12} width="12" height="12" fill="none" stroke="#065f46" strokeWidth="1.5" />
+              <text x={ox + 18} y={oy - 6} className="text-xs font-extrabold fill-rose-600">{angle}°</text>
+              <text x={ox + drawW / 2 - 15} y={oy - drawH / 2 - 8} className="text-xs font-bold fill-stone-700">빗변 {hyp}</text>
+              <text x={ox + drawW / 2} y={oy + 16} textAnchor="middle" className="text-xs font-bold fill-blue-700">밑변 {baseLen}</text>
+              <text x={ox + drawW + 8} y={oy - drawH / 2} className="text-xs font-bold fill-emerald-800">높이 {heightLen}</text>
+            </svg>
+
+            <div className="space-y-2 text-xs sm:text-sm font-mono">
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200">
+                <strong>sin {angle}°</strong> = 높이 / 빗변 = <strong>{sinVal.toFixed(3)}</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200">
+                <strong>cos {angle}°</strong> = 밑변 / 빗변 = <strong>{cosVal.toFixed(3)}</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200">
+                <strong>tan {angle}°</strong> = 높이 / 밑변 = <strong>{tanVal.toFixed(3)}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Unit6CircleLab({ savedData, onSave }) {
+      const [centralAngle, setCentralAngle] = useState(savedData?.centralAngle ?? 100);
+      const [pAngleDeg, setPAngleDeg] = useState(savedData?.pAngleDeg ?? 250);
+
+      useEffect(() => {
+        onSave({ centralAngle, pAngleDeg });
+      }, [centralAngle, pAngleDeg]);
+
+      const cx = 160;
+      const cy = 135;
+      const r = 95;
+
+      const halfRad = ((centralAngle / 2) * Math.PI) / 180;
+      const ax = cx - r * Math.sin(halfRad);
+      const ay = cy + r * Math.cos(halfRad);
+      const bx = cx + r * Math.sin(halfRad);
+      const by = cy + r * Math.cos(halfRad);
+
+      const pRad = (pAngleDeg * Math.PI) / 180;
+      const px = cx + r * Math.cos(pRad);
+      const py = cy + r * Math.sin(pRad);
+
+      const inscribedAngle = centralAngle / 2;
+
+      return (
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-stone-200 dark:border-slate-800">
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>호 AB의 중심각 크기 조절</span><span>{centralAngle}°</span></label>
+              <input type="range" min="40" max="180" step="10" value={centralAngle} onChange={(e) => setCentralAngle(Number(e.target.value))} className="w-full accent-emerald-700" />
+            </div>
+            <div>
+              <label className="flex justify-between text-xs font-bold mb-1"><span>원 위의 점 P 위치 이동</span><span>이동 각도 {pAngleDeg}°</span></label>
+              <input type="range" min="200" max="340" step="5" value={pAngleDeg} onChange={(e) => setPAngleDeg(Number(e.target.value))} className="w-full accent-rose-600" />
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-stone-200 dark:border-slate-800 text-center space-y-2">
+            <svg width="320" height="260" viewBox="0 0 320 260" className="mx-auto max-w-full">
+              <circle cx={cx} cy={cy} r={r} fill="none" stroke="#78716c" strokeWidth="2" />
+              <polyline points={`${ax},${ay} ${cx},${cy} ${bx},${by}`} fill="rgba(245, 158, 11, 0.18)" stroke="#d97706" strokeWidth="2" />
+              <polyline points={`${ax},${ay} ${px},${py} ${bx},${by}`} fill="rgba(16, 185, 129, 0.15)" stroke="#065f46" strokeWidth="2.5" />
+
+              <circle cx={cx} cy={cy} r="4" fill="#d97706" />
+              <text x={cx + 6} y={cy - 4} className="text-xs font-bold fill-amber-700">O ({centralAngle}°)</text>
+
+              <circle cx={ax} cy={ay} r="4.5" fill="#1c1917" />
+              <text x={ax - 14} y={ay + 12} className="text-xs font-bold">A</text>
+
+              <circle cx={bx} cy={by} r="4.5" fill="#1c1917" />
+              <text x={bx + 6} y={by + 12} className="text-xs font-bold">B</text>
+
+              <circle cx={px} cy={py} r="6" fill="#e11d48" />
+              <text x={px} y={py - 10} textAnchor="middle" className="text-xs font-extrabold fill-rose-600">P ({inscribedAngle}°)</text>
+            </svg>
+
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-200">
+              중심각 ∠AOB = <span className="text-amber-600">{centralAngle}°</span>
+              <span className="mx-3">→</span>
+              원주각 ∠APB = <span className="text-rose-600 text-base">{inscribedAngle}°</span> (점 P를 옮겨도 항상 중심각의 1/2!)
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Unit7StatsLab({ savedData, onSave }) {
+      const [outlier, setOutlier] = useState(savedData?.outlier ?? 10);
+      const baseScores = [6, 8, 8, 10];
+      const data = [...baseScores, outlier].sort((a, b) => a - b);
+
+      useEffect(() => {
+        onSave({ outlier });
+      }, [outlier]);
+
+      const mean = data.reduce((acc, v) => acc + v, 0) / data.length;
+      const median = data[Math.floor(data.length / 2)];
+      const variance = data.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / data.length;
+      const stdDev = Math.sqrt(variance);
+
+      return (
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 space-y-2">
+            <div className="flex justify-between items-center text-xs sm:text-sm font-bold">
+              <span>5번째 학생의 점수(변량) 조절하기:</span>
+              <span className="text-rose-600 text-base font-mono">{outlier}점</span>
+            </div>
+            <input type="range" min="2" max="50" step="2" value={outlier} onChange={(e) => setOutlier(Number(e.target.value))} className="w-full accent-rose-600" />
+            <div className="text-xs text-stone-500">
+              현재 5개 자료 (크기순): <strong className="font-mono text-stone-800 dark:text-stone-200">[ {data.join(', ')} ]</strong>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center">
+              <div className="text-xs text-stone-500 font-bold">평균 (Mean)</div>
+              <div className="text-xl font-black text-emerald-800 dark:text-emerald-400 mt-1">{mean.toFixed(1)}점</div>
+            </div>
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center">
+              <div className="text-xs text-stone-500 font-bold">중앙값 (Median)</div>
+              <div className="text-xl font-black text-amber-600 mt-1">{median}점</div>
+            </div>
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center">
+              <div className="text-xs text-stone-500 font-bold">분산 (Variance)</div>
+              <div className="text-xl font-black text-indigo-600 mt-1">{variance.toFixed(1)}</div>
+            </div>
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-center">
+              <div className="text-xs text-stone-500 font-bold">표준편차 (SD)</div>
+              <div className="text-xl font-black text-rose-600 mt-1">{stdDev.toFixed(2)}</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 3. 메인 애플리케이션
+    // ============================================================================
+    function App() {
+      const [darkMode, setDarkMode] = useState(false);
+      const [view, setView] = useState('dashboard');
+      const [activeMissionId, setActiveMissionId] = useState(1);
+      const [activeStep, setActiveStep] = useState(0);
+      const [stepWarning, setStepWarning] = useState('');
+      const [celebration, setCelebration] = useState(null);
+
+      // 교사용 대시보드 비밀번호 인증 상태 (비밀번호: 2026)
+      const [showTeacherAuth, setShowTeacherAuth] = useState(false);
+      const [teacherPwInput, setTeacherPwInput] = useState('');
+      const [teacherPwError, setTeacherPwError] = useState('');
+      const [isTeacherGuest, setIsTeacherGuest] = useState(false);
+      const [teacherTab, setTeacherTab] = useState('stats');
+      const [selectedStatUnitId, setSelectedStatUnitId] = useState(1);
+
+      const [currentUser, setCurrentUser] = useState(() => {
+        try {
+          const savedSession = localStorage.getItem('mq_active_session');
+          return savedSession ? JSON.parse(savedSession) : null;
+        } catch {
+          return null;
+        }
+      });
+      const [loginForm, setLoginForm] = useState({ studentId: '', name: '' });
+      const [loginError, setLoginError] = useState('');
+      const [progress, setProgress] = useState({});
+
+      useEffect(() => {
+        if (!currentUser) {
+          setProgress({});
+          return;
+        }
+        try {
+          const userKey = `mq_user_${currentUser.studentId}_${currentUser.name}`;
+          const saved = localStorage.getItem(userKey);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            setProgress(parsed.progress || {});
+          } else {
+            setProgress({});
+          }
+        } catch {
+          setProgress({});
+        }
+      }, [currentUser]);
+
+      useEffect(() => {
+        if (!currentUser) return;
+        try {
+          const userKey = `mq_user_${currentUser.studentId}_${currentUser.name}`;
+          const existingRaw = localStorage.getItem(userKey);
+          const existing = existingRaw ? JSON.parse(existingRaw) : {};
+          localStorage.setItem(userKey, JSON.stringify({ ...existing, progress }));
+        } catch {}
+      }, [progress, currentUser]);
+
+      const handleStudentLogin = (e) => {
+        e.preventDefault();
+        const sid = loginForm.studentId.trim();
+        const sname = loginForm.name.trim();
+
+        if (!/^\d{4,6}$/.test(sid)) {
+          setLoginError('학번을 숫자로 정확히 입력해 주세요. (예: 30600)');
+          return;
+        }
+        if (sname.length < 2) {
+          setLoginError('이름을 2글자 이상 입력해 주세요. (예: 홍길동)');
+          return;
+        }
+
+        const userKey = `mq_user_${sid}_${sname}`;
+        if (!localStorage.getItem(userKey)) {
+          localStorage.setItem(userKey, JSON.stringify({ progress: {} }));
+        }
+
+        const sessionObj = { studentId: sid, name: sname };
+        localStorage.setItem('mq_active_session', JSON.stringify(sessionObj));
+        setCurrentUser(sessionObj);
+        setLoginError('');
+        setView('dashboard');
+      };
+
+      const handleLogout = () => {
+        localStorage.removeItem('mq_active_session');
+        setCurrentUser(null);
+        setLoginForm({ studentId: '', name: '' });
+        setLoginError('');
+        setView('dashboard');
+      };
+
+      const studentName = currentUser ? `${currentUser.studentId} ${currentUser.name}` : '';
+
+      const updateMissionProgress = (missionId, patch) => {
+        setProgress((prev) => ({
+          ...prev,
+          [missionId]: {
+            ...(prev[missionId] || {}),
+            ...patch,
+          },
+        }));
+      };
+
+      const stats = useMemo(() => {
+        let completedCount = 0;
+        let totalXP = 0;
+        const earnedBadges = new Set();
+
+        MISSIONS_DATA.forEach((m) => {
+          const mp = progress[m.id];
+          if (mp?.completed) {
+            completedCount++;
+            totalXP += 100;
+            if (mp.challengeChoice !== undefined) totalXP += 50;
+            if (m.badgeId) earnedBadges.add(m.badgeId);
+          }
+        });
+
+        if (completedCount === MISSIONS_DATA.length) earnedBadges.add('master');
+        const percent = Math.round((completedCount / MISSIONS_DATA.length) * 100);
+        return { completedCount, totalXP, percent, earnedBadges: Array.from(earnedBadges) };
+      }, [progress]);
+
+      const openMission = (missionId) => {
+        setActiveMissionId(missionId);
+        setActiveStep(0);
+        setStepWarning('');
+        setView('mission');
+      };
+
+      const activeMission = MISSIONS_DATA.find((m) => m.id === activeMissionId) || MISSIONS_DATA[0];
+      const mProgress = progress[activeMission.id] || {};
+
+      const validateStepCompletion = (stepIdx, mp) => {
+        if (stepIdx === 0 && mp.thinkChoice === undefined) {
+          return 'THINK 단계의 객관식 보기를 선택해야 다음 단계로 넘어갈 수 있습니다.';
+        }
+        if (stepIdx === 2) {
+          const choices = mp.solveChoices || {};
+          const totalQ = activeMission.steps.solve.questions.length;
+          const answeredCount = Object.keys(choices).length;
+          if (answeredCount < totalQ) {
+            return `SOLVE 단계의 객관식 ${totalQ}문제를 모두 풀어야 다음 단계로 넘어갈 수 있습니다. (현재 ${answeredCount}/${totalQ}문제 완료)`;
+          }
+        }
+        if (stepIdx === 4 && mp.reflectChoice === undefined) {
+          return 'REFLECT 단계의 객관식 확인 문제를 선택해야 미션을 완료할 수 있습니다.';
+        }
+        return '';
+      };
+
+      const handleNextStep = () => {
+        const errorMsg = validateStepCompletion(activeStep, mProgress);
+        if (errorMsg) {
+          setStepWarning(errorMsg);
+          return;
+        }
+        setStepWarning('');
+        setActiveStep((s) => Math.min(4, s + 1));
+      };
+
+      const handleStepTabClick = (targetIdx) => {
+        if (targetIdx <= activeStep) {
+          setStepWarning('');
+          setActiveStep(targetIdx);
+          return;
+        }
+        for (let i = activeStep; i < targetIdx; i++) {
+          const errorMsg = validateStepCompletion(i, mProgress);
+          if (errorMsg) {
+            setStepWarning(errorMsg);
+            return;
+          }
+        }
+        setStepWarning('');
+        setActiveStep(targetIdx);
+      };
+
+      const completeMission = (mission) => {
+        const p = progress[mission.id] || {};
+        const errorMsg = validateStepCompletion(4, p);
+        if (errorMsg) {
+          setStepWarning(errorMsg);
+          return;
+        }
+        setStepWarning('');
+        const hasChallenge = p.challengeChoice !== undefined;
+        updateMissionProgress(mission.id, { completed: true, completedAt: new Date().toLocaleDateString() });
+        setCelebration({
+          title: `MISSION ${String(mission.id).padStart(2, '0')} 완료!`,
+          xp: hasChallenge ? 150 : 100,
+          hasChallenge
+        });
+      };
+
+      const resetAllData = () => {
+        if (!currentUser) return;
+        const userKey = `mq_user_${currentUser.studentId}_${currentUser.name}`;
+        localStorage.setItem(userKey, JSON.stringify({ progress: {} }));
+        setProgress({});
+        setView('dashboard');
+      };
+
+      const stepLabels = [
+        { key: 'THINK', title: '1. THINK (예상하기)' },
+        { key: 'EXPLORE', title: '2. EXPLORE (실험·조작)' },
+        { key: 'SOLVE', title: '3. SOLVE (문제 해결)' },
+        { key: 'CHALLENGE', title: '4. CHALLENGE (심화 도전)' },
+        { key: 'REFLECT', title: '5. REFLECT (생각 정리)' },
+      ];
+
+      const groupedMissions = useMemo(() => {
+        const groups = {};
+        MISSIONS_DATA.forEach((m) => {
+          if (!groups[m.part]) groups[m.part] = [];
+          groups[m.part].push(m);
+        });
+        return groups;
+      }, []);
+
+      const teacherAnalytics = useMemo(() => {
+        if (view !== 'teacher') return null;
+
+        const students = [];
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('mq_user_') && !key.startsWith('mq_user_TEACHER_')) {
+              const raw = localStorage.getItem(key);
+              if (!raw) continue;
+              const parsed = JSON.parse(raw);
+              const parts = key.replace('mq_user_', '').split('_');
+              const studentId = parts[0] || '';
+              const name = parts.slice(1).join('_') || '미등록';
+              const prog = parsed.progress || {};
+
+              let completedUnits = 0;
+              let totalSolvedAnswered = 0;
+              let totalSolvedCorrect = 0;
+              let xp = 0;
+
+              MISSIONS_DATA.forEach((m) => {
+                const mp = prog[m.id] || {};
+                if (mp.completed) {
+                  completedUnits++;
+                  xp += 100;
+                  if (mp.challengeChoice !== undefined) xp += 50;
+                }
+                const sc = mp.solveChoices || {};
+                Object.entries(sc).forEach(([qIdx, ans]) => {
+                  totalSolvedAnswered++;
+                  if (m.steps.solve.questions[Number(qIdx)]?.correctIndex === ans) totalSolvedCorrect++;
+                });
+              });
+
+              students.push({
+                key,
+                studentId,
+                name,
+                progress: prog,
+                completedUnits,
+                totalSolvedAnswered,
+                totalSolvedCorrect,
+                accuracy: totalSolvedAnswered > 0 ? Math.round((totalSolvedCorrect / totalSolvedAnswered) * 100) : 0,
+                xp,
+              });
+            }
+          }
+        } catch {}
+
+        students.sort((a, b) => a.studentId.localeCompare(b.studentId));
+
+        const unitStats = MISSIONS_DATA.map((m) => {
+          let completedCount = 0;
+          let unitAnswered = 0;
+          let unitCorrect = 0;
+
+          const questionStats = m.steps.solve.questions.map((q, qIdx) => {
+            let attempts = 0;
+            let correct = 0;
+            const optionCounts = [0, 0, 0, 0, 0];
+
+            students.forEach((st) => {
+              const ans = st.progress[m.id]?.solveChoices?.[qIdx];
+              if (ans !== undefined) {
+                attempts++;
+                if (ans >= 0 && ans < 5) optionCounts[ans]++;
+                if (ans === q.correctIndex) correct++;
+              }
+            });
+
+            unitAnswered += attempts;
+            unitCorrect += correct;
+
+            return {
+              qIdx,
+              questionText: q.q,
+              correctIndex: q.correctIndex,
+              attempts,
+              correct,
+              rate: attempts > 0 ? Math.round((correct / attempts) * 100) : null,
+              optionCounts,
+            };
+          });
+
+          students.forEach((st) => {
+            if (st.progress[m.id]?.completed) completedCount++;
+          });
+
+          return {
+            id: m.id,
+            part: m.part,
+            title: m.title,
+            completedCount,
+            unitAccuracy: unitAnswered > 0 ? Math.round((unitCorrect / unitAnswered) * 100) : null,
+            questionStats,
+          };
+        });
+
+        const totalStudents = students.length;
+        const avgCompletionRate =
+          totalStudents > 0
+            ? Math.round((students.reduce((sum, s) => sum + s.completedUnits, 0) / (totalStudents * MISSIONS_DATA.length)) * 100)
+            : 0;
+        const activeStudents = students.filter((s) => s.totalSolvedAnswered > 0);
+        const avgAccuracy =
+          activeStudents.length > 0
+            ? Math.round(activeStudents.reduce((sum, s) => sum + s.accuracy, 0) / activeStudents.length)
+            : 0;
+
+        return { students, unitStats, totalStudents, avgCompletionRate, avgAccuracy };
+      }, [view, progress]);
+
+      return (
+        <div className={darkMode ? 'dark' : ''}>
+          <div className="min-h-screen bg-[#FAF8F5] dark:bg-slate-950 text-stone-800 dark:text-stone-100 transition-colors duration-200">
+            {!currentUser ? (
+              <div className="min-h-screen flex flex-col justify-center items-center p-4">
+                <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-7 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-xl space-y-6">
+                  <div className="text-center space-y-2">
+                    <div className="w-14 h-14 rounded-2xl bg-emerald-800 text-white flex items-center justify-center mx-auto shadow-md">
+                      <Compass className="w-8 h-8" />
+                    </div>
+                    <h1 className="text-2xl font-black tracking-tight text-emerald-950 dark:text-emerald-400">
+                      MATH QUEST
+                    </h1>
+                    <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                      수학, 교과서 밖으로 · 중학교 3학년 인터랙티브 워크북
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleStudentLogin} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-extrabold mb-1.5 text-stone-700 dark:text-stone-300">
+                        학번 (5자리 숫자)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={loginForm.studentId}
+                        onChange={(e) => {
+                          setLoginError('');
+                          setLoginForm({ ...loginForm, studentId: e.target.value });
+                        }}
+                        placeholder="예: 30600"
+                        className="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-slate-700 bg-[#FAF8F5] dark:bg-slate-950 text-sm font-mono focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold mb-1.5 text-stone-700 dark:text-stone-300">
+                        이름
+                      </label>
+                      <input
+                        type="text"
+                        value={loginForm.name}
+                        onChange={(e) => {
+                          setLoginError('');
+                          setLoginForm({ ...loginForm, name: e.target.value });
+                        }}
+                        placeholder="예: 홍길동"
+                        className="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-slate-700 bg-[#FAF8F5] dark:bg-slate-950 text-sm focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+
+                    {loginError && (
+                      <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                        ⚠️ {loginError}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="w-full py-3.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+                    >
+                      <span>학습 시작하기</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </form>
+
+                  <div className="flex justify-between items-center pt-3 border-t border-stone-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setDarkMode(!darkMode)}
+                      className="text-xs text-stone-400 hover:text-stone-600 inline-flex items-center gap-1.5"
+                    >
+                      {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                      <span>{darkMode ? '라이트 모드' : '다크 모드'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeacherPwInput('');
+                        setTeacherPwError('');
+                        setShowTeacherAuth(true);
+                      }}
+                      className="text-xs font-bold text-stone-500 hover:text-emerald-800 dark:hover:text-emerald-400 inline-flex items-center gap-1"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>교사용 모드</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <header className="sticky top-0 z-30 bg-[#FAF8F5]/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-stone-200/80 dark:border-slate-800 no-print">
+                  <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                    <button onClick={() => setView('dashboard')} className="flex items-center gap-2.5 text-left group">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-800 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                        <Compass className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="font-black tracking-tight text-base sm:text-lg text-emerald-950 dark:text-emerald-400 leading-none">
+                          MATH QUEST
+                        </div>
+                        <div className="text-[11px] font-medium text-stone-500 dark:text-stone-400 mt-0.5">
+                          수학, 교과서 밖으로 · 중3 워크북
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-2 sm:gap-3">
+                      <button
+                        onClick={() => {
+                          setIsTeacherGuest(false);
+                          handleLogout();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-xs font-semibold hover:border-rose-500 hover:text-rose-600 transition"
+                      >
+                        <User className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>{isTeacherGuest ? '교사 모드' : studentName}</span>
+                        <span className="text-[10px] text-stone-400 ml-0.5">(나가기)</span>
+                      </button>
+
+                      {!isTeacherGuest && (
+                        <button
+                          onClick={() => {
+                            if (view === 'teacher') {
+                              setView('dashboard');
+                            } else {
+                              setTeacherPwInput('');
+                              setTeacherPwError('');
+                              setShowTeacherAuth(true);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition ${
+                            view === 'teacher'
+                              ? 'bg-emerald-800 text-white border-emerald-900'
+                              : 'bg-white dark:bg-slate-900 border-stone-200 dark:border-slate-800 hover:border-emerald-700'
+                          }`}
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>{view === 'teacher' ? '학생 대시보드' : '교사용 가이드'}</span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => setDarkMode(!darkMode)}
+                        className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 hover:border-emerald-700 transition"
+                      >
+                        {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-stone-600" />}
+                      </button>
+                    </div>
+                  </div>
+                </header>
+
+                {view === 'dashboard' && (
+                  <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+                    <section className="rounded-3xl bg-white dark:bg-slate-900 p-6 sm:p-7 border border-stone-200 dark:border-slate-800 shadow-sm space-y-6">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 mb-2">
+                            <Sparkles className="w-3.5 h-3.5" /> 기말고사 이후 특별 수학 프로젝트
+                          </span>
+                          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                            환영합니다, <span className="text-emerald-800 dark:text-emerald-400">{currentUser.name}</span>님!
+                          </h1>
+                          <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
+                            직접 조작하고 실험하며 7개 단원의 수학 미션을 완주해 보세요.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+                          <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-slate-950 border border-stone-200 dark:border-slate-800 text-center">
+                            <div className="text-[11px] font-bold text-stone-500">완료 단원</div>
+                            <div className="text-lg sm:text-2xl font-black text-emerald-800 dark:text-emerald-400 mt-0.5">
+                              {stats.completedCount}<span className="text-xs font-bold text-stone-400">/{MISSIONS_DATA.length}</span>
+                            </div>
+                          </div>
+                          <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-slate-950 border border-stone-200 dark:border-slate-800 text-center">
+                            <div className="text-[11px] font-bold text-stone-500">누적 XP</div>
+                            <div className="text-lg sm:text-2xl font-black text-amber-600 dark:text-amber-400 mt-0.5">
+                              {stats.totalXP}
+                            </div>
+                          </div>
+                          <div className="p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-slate-950 border border-stone-200 dark:border-slate-800 text-center">
+                            <div className="text-[11px] font-bold text-stone-500">획득 배지</div>
+                            <div className="text-lg sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-0.5">
+                              {stats.earnedBadges.length}<span className="text-xs font-bold text-stone-400">/{BADGES_DATA.length}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-xs font-bold">
+                          <span>전체 학습 진행률</span>
+                          <span className="text-emerald-800 dark:text-emerald-400">{stats.percent}% 달성</span>
+                        </div>
+                        <div className="w-full h-3 rounded-full bg-stone-100 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-full bg-emerald-800 dark:bg-emerald-500 transition-all duration-500 rounded-full" style={{ width: `${stats.percent}%` }} />
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-stone-100 dark:border-slate-800">
+                        <div className="text-xs font-extrabold text-stone-500 mb-2.5 flex items-center gap-1.5">
+                          <Award className="w-4 h-4 text-amber-500" /> 나의 탐험 배지 컬렉션
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {BADGES_DATA.map((b) => {
+                            const unlocked = stats.earnedBadges.includes(b.id);
+                            return (
+                              <div
+                                key={b.id}
+                                title={b.desc}
+                                className={`px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                                  unlocked
+                                    ? b.color
+                                    : 'bg-stone-100 dark:bg-slate-800/60 text-stone-400 border-stone-200 dark:border-slate-800 opacity-60'
+                                }`}
+                              >
+                                <span>{unlocked ? b.icon : '🔒'}</span>
+                                <span>{b.name}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </section>
+
+                    <div className="space-y-8">
+                      {Object.entries(groupedMissions).map(([partTitle, missions]) => (
+                        <section key={partTitle} className="space-y-3.5">
+                          <h2 className="text-lg font-black text-emerald-950 dark:text-emerald-300 flex items-center gap-2">
+                            <span className="w-2 h-6 rounded-full bg-emerald-800 inline-block" />
+                            {partTitle}
+                          </h2>
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {missions.map((mission) => {
+                              const mp = progress[mission.id] || {};
+                              const isCompleted = !!mp.completed;
+                              const isStarted = !isCompleted && !!(mp.thinkChoice !== undefined || (mp.solveChoices && Object.keys(mp.solveChoices).length > 0) || mp.explore);
+
+                              return (
+                                <div
+                                  key={mission.id}
+                                  onClick={() => openMission(mission.id)}
+                                  className={`group cursor-pointer rounded-2xl p-5 border transition-all flex flex-col justify-between ${
+                                    isCompleted
+                                      ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800'
+                                      : 'bg-white dark:bg-slate-900 border-stone-200 dark:border-slate-800 hover:border-emerald-700 hover:shadow-md'
+                                  }`}
+                                >
+                                  <div className="space-y-3">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <span className="text-3xl">{mission.icon}</span>
+                                      <span
+                                        className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                                          isCompleted
+                                            ? 'bg-emerald-800 text-white'
+                                            : isStarted
+                                            ? 'bg-amber-100 text-amber-900'
+                                            : 'bg-stone-100 dark:bg-slate-800 text-stone-600 dark:text-stone-400'
+                                        }`}
+                                      >
+                                        {isCompleted ? '✓ 완료' : isStarted ? '진행 중' : '도전 가능'}
+                                      </span>
+                                    </div>
+
+                                    <div>
+                                      <div className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400">
+                                        {mission.id}단원 미션 · {mission.difficulty}
+                                      </div>
+                                      <h3 className="text-base font-black mt-0.5 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition">
+                                        {mission.title}
+                                      </h3>
+                                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 line-clamp-2">
+                                        {mission.subtitle}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="mt-4 pt-3 border-t border-stone-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                                    <span className="text-stone-400 font-medium">{mission.concept.split(',')[0]}</span>
+                                    <span className="font-extrabold text-emerald-800 dark:text-emerald-400 inline-flex items-center gap-0.5">
+                                      {isCompleted ? '복습하기' : isStarted ? '이어하기' : '시작하기'}
+                                      <ChevronRight className="w-3.5 h-3.5" />
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  </main>
+                )}
+
+                {view === 'mission' && (
+                  <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+                    <div className="flex items-center justify-between">
+                      <button
+                        onClick={() => setView('dashboard')}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 hover:border-emerald-700"
+                      >
+                        <ChevronLeft className="w-4 h-4" /> 전체 미션 목록
+                      </button>
+                      <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400">
+                        {activeMission.part}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 border border-stone-200 dark:border-slate-800 shadow-sm">
+                      <div className="flex items-center gap-3.5">
+                        <span className="text-4xl">{activeMission.icon}</span>
+                        <div>
+                          <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
+                            MISSION {String(activeMission.id).padStart(2, '0')} · {activeMission.concept}
+                          </div>
+                          <h1 className="text-xl sm:text-2xl font-black mt-1">{activeMission.title}</h1>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1.5 mt-6">
+                        {stepLabels.map((st, idx) => (
+                          <button
+                            key={st.key}
+                            onClick={() => handleStepTabClick(idx)}
+                            className={`py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold text-center transition border ${
+                              activeStep === idx
+                                ? 'bg-emerald-800 text-white border-emerald-900 shadow-sm'
+                                : idx < activeStep
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-stone-100 dark:bg-slate-800 text-stone-500 border-transparent'
+                            }`}
+                          >
+                            <span className="hidden sm:inline">{st.title}</span>
+                            <span className="sm:hidden">{st.key}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-7 border border-stone-200 dark:border-slate-800 shadow-sm space-y-5">
+                      {activeStep === 0 && (
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">
+                              <Lightbulb className="w-3.5 h-3.5" /> STEP 1 · THINK (객관식 직관 퀴즈)
+                            </div>
+                            <span className="text-xs font-bold text-rose-600 dark:text-rose-400">* 필수 선택</span>
+                          </div>
+                          <h2 className="text-base sm:text-lg font-bold leading-snug">{activeMission.steps.think.question}</h2>
+                          <div className="space-y-2.5">
+                            {activeMission.steps.think.options.map((opt, idx) => {
+                              const isSelected = mProgress.thinkChoice === idx;
+                              const isCorrect = activeMission.steps.think.correctIndex === idx;
+                              const numCircle = ['①', '②', '③', '④', '⑤'][idx];
+                              return (
+                                <button
+                                  key={idx}
+                                  onClick={() => {
+                                    setStepWarning('');
+                                    updateMissionProgress(activeMission.id, { thinkChoice: idx });
+                                  }}
+                                  className={`w-full p-3.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition flex items-center justify-between gap-2 ${
+                                    isSelected
+                                      ? isCorrect
+                                        ? 'border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                                        : 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+                                      : 'bg-[#FAF8F5] dark:bg-slate-950 border-stone-200 dark:border-slate-800 hover:border-emerald-700'
+                                  }`}
+                                >
+                                  <span>{numCircle} {opt}</span>
+                                  {isSelected && (
+                                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                                      isCorrect ? 'bg-emerald-800 text-white' : 'bg-rose-600 text-white'
+                                    }`}>
+                                      {isCorrect ? '정답' : '오답'}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {mProgress.thinkChoice !== undefined && (
+                            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                              <div className="font-bold text-emerald-900 dark:text-emerald-300">💡 개념 해설</div>
+                              <p className="text-emerald-800 dark:text-emerald-200 leading-relaxed">{activeMission.steps.think.modelAnswer}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {activeStep === 1 && (
+                        <div className="space-y-4">
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+                            <Sliders className="w-3.5 h-3.5" /> STEP 2 · EXPLORE (직접 조작하며 단원 개념 발견하기)
+                          </div>
+                          {activeMission.interactiveType === 'unit1_sqrt' && (
+                            <Unit1SqrtLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                          {activeMission.interactiveType === 'unit2_factor' && (
+                            <Unit2FactorLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                          {activeMission.interactiveType === 'unit3_quadratic' && (
+                            <Unit3QuadraticLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                          {activeMission.interactiveType === 'unit4_parabola' && (
+                            <Unit4ParabolaLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                          {activeMission.interactiveType === 'unit5_trig' && (
+                            <Unit5TrigLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                          {activeMission.interactiveType === 'unit6_circle' && (
+                            <Unit6CircleLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                          {activeMission.interactiveType === 'unit7_stats' && (
+                            <Unit7StatsLab savedData={mProgress.explore} onSave={(d) => updateMissionProgress(activeMission.id, { explore: d })} />
+                          )}
+                        </div>
+                      )}
+
+                      {activeStep === 2 && (
+                        <div className="space-y-6">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200 dark:border-slate-800">
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-900 text-xs font-extrabold">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> STEP 3 · SOLVE (대단원 평가 객관식 10문제)
+                            </div>
+                            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400">
+                              풀이 현황: {Object.keys(mProgress.solveChoices || {}).length} / {activeMission.steps.solve.questions.length}문제 완료
+                            </span>
+                          </div>
+
+                          <div className="space-y-6">
+                            {activeMission.steps.solve.questions.map((item, qIdx) => {
+                              const choices = mProgress.solveChoices || {};
+                              const picked = choices[qIdx];
+                              const hasAnswered = picked !== undefined;
+                              const isCorrect = item.correctIndex === picked;
+
+                              return (
+                                <div key={qIdx} className="p-4 sm:p-5 rounded-2xl bg-[#FAF8F5] dark:bg-slate-950 border border-stone-200 dark:border-slate-800 space-y-3">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h3 className="text-sm sm:text-base font-bold leading-snug">{item.q}</h3>
+                                    {hasAnswered && (
+                                      <span
+                                        className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                                          isCorrect ? 'bg-emerald-800 text-white' : 'bg-rose-600 text-white'
+                                        }`}
+                                      >
+                                        {isCorrect ? '정답' : '오답'}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {item.options.map((opt, optIdx) => {
+                                      const isSelected = picked === optIdx;
+                                      const isRightOpt = item.correctIndex === optIdx;
+                                      const numCircle = ['①', '②', '③', '④', '⑤'][optIdx];
+
+                                      return (
+                                        <button
+                                          key={optIdx}
+                                          onClick={() => {
+                                            setStepWarning('');
+                                            updateMissionProgress(activeMission.id, {
+                                              solveChoices: {
+                                                ...(mProgress.solveChoices || {}),
+                                                [qIdx]: optIdx,
+                                              },
+                                            });
+                                          }}
+                                          className={`p-3 rounded-xl border text-left text-xs sm:text-sm font-semibold transition flex items-center justify-between gap-2 ${
+                                            isSelected
+                                              ? isRightOpt
+                                                ? 'border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                                                : 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+                                              : 'bg-white dark:bg-slate-900 border-stone-200 dark:border-slate-800 hover:border-blue-600'
+                                          }`}
+                                        >
+                                          <span>{numCircle} {opt}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {hasAnswered && (
+                                    <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs space-y-1">
+                                      <div className="font-bold text-blue-900 dark:text-blue-300">
+                                        📝 정답: {['①', '②', '③', '④', '⑤'][item.correctIndex]}번 · 풀이 해설
+                                      </div>
+                                      <p className="text-blue-800 dark:text-blue-200 leading-relaxed">{item.explanation}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeStep === 3 && (
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-xs font-extrabold">
+                              <Trophy className="w-3.5 h-3.5" /> STEP 4 · CHALLENGE (심화 객관식 도전 +50 XP)
+                            </div>
+                            <span className="text-xs font-bold text-stone-400">선택 도전 (풀이 시 추가 XP 지급)</span>
+                          </div>
+                          <h2 className="text-base sm:text-lg font-bold leading-snug">{activeMission.steps.challenge.question}</h2>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {activeMission.steps.challenge.options.map((opt, idx) => {
+                              const isSelected = mProgress.challengeChoice === idx;
+                              const isCorrect = activeMission.steps.challenge.correctIndex === idx;
+                              const numCircle = ['①', '②', '③', '④', '⑤'][idx];
+                              return (
+                                <button
+                                  key={idx}
+                                  onClick={() => {
+                                    setStepWarning('');
+                                    updateMissionProgress(activeMission.id, { challengeChoice: idx });
+                                  }}
+                                  className={`p-3.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition flex items-center justify-between gap-2 ${
+                                    isSelected
+                                      ? isCorrect
+                                        ? 'border-purple-700 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200'
+                                        : 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+                                      : 'bg-[#FAF8F5] dark:bg-slate-950 border-stone-200 dark:border-slate-800 hover:border-purple-700'
+                                  }`}
+                                >
+                                  <span>{numCircle} {opt}</span>
+                                  {isSelected && (
+                                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                                      isCorrect ? 'bg-purple-800 text-white' : 'bg-rose-600 text-white'
+                                    }`}>
+                                      {isCorrect ? '정답' : '오답'}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {mProgress.challengeChoice !== undefined && (
+                            <div className="p-4 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs space-y-1">
+                              <div className="font-bold text-purple-900 dark:text-purple-300">✨ 심화 문제 풀이 및 해설</div>
+                              <p className="text-purple-800 dark:text-purple-200 leading-relaxed">{activeMission.steps.challenge.modelAnswer}</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {activeStep === 4 && (
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+                              <BookOpen className="w-3.5 h-3.5" /> STEP 5 · REFLECT (핵심 개념 확인 퀴즈 & 완료)
+                            </div>
+                            <span className="text-xs font-bold text-rose-600 dark:text-rose-400">* 필수 선택</span>
+                          </div>
+                          <h2 className="text-base sm:text-lg font-bold leading-snug">{activeMission.steps.reflect.question}</h2>
+                          <div className="space-y-2.5">
+                            {activeMission.steps.reflect.options.map((opt, idx) => {
+                              const isSelected = mProgress.reflectChoice === idx;
+                              const isCorrect = activeMission.steps.reflect.correctIndex === idx;
+                              const numCircle = ['①', '②', '③', '④', '⑤'][idx];
+                              return (
+                                <button
+                                  key={idx}
+                                  onClick={() => {
+                                    setStepWarning('');
+                                    updateMissionProgress(activeMission.id, { reflectChoice: idx });
+                                  }}
+                                  className={`w-full p-3.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition flex items-center justify-between gap-2 ${
+                                    isSelected
+                                      ? isCorrect
+                                        ? 'border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                                        : 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+                                      : 'bg-[#FAF8F5] dark:bg-slate-950 border-stone-200 dark:border-slate-800 hover:border-emerald-700'
+                                  }`}
+                                >
+                                  <span>{numCircle} {opt}</span>
+                                  {isSelected && (
+                                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                                      isCorrect ? 'bg-emerald-800 text-white' : 'bg-rose-600 text-white'
+                                    }`}>
+                                      {isCorrect ? '정답' : '오답'}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {mProgress.reflectChoice !== undefined && (
+                            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                              <div className="font-bold text-emerald-900 dark:text-emerald-300">📘 핵심 요약 해설</div>
+                              <p className="text-emerald-800 dark:text-emerald-200 leading-relaxed">{activeMission.steps.reflect.modelAnswer}</p>
+                            </div>
+                          )}
+                          <div className="pt-2">
+                            <button
+                              onClick={() => completeMission(activeMission)}
+                              className="w-full py-3.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+                            >
+                              <Award className="w-5 h-5 text-amber-300" />
+                              <span>단원 미션 최종 완료 및 XP 받기</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {stepWarning && (
+                        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-2">
+                          <span>⚠️ {stepWarning}</span>
+                        </div>
+                      )}
+
+                      <div className="pt-4 border-t border-stone-200 dark:border-slate-800 flex justify-between items-center">
+                        <button
+                          disabled={activeStep === 0}
+                          onClick={() => {
+                            setStepWarning('');
+                            setActiveStep((s) => Math.max(0, s - 1));
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-stone-300 dark:border-slate-700 text-xs font-bold disabled:opacity-30 inline-flex items-center gap-1"
+                        >
+                          <ChevronLeft className="w-4 h-4" /> 이전 단계
+                        </button>
+                        <span className="text-xs text-stone-400 font-medium">자동 저장됨 ✓</span>
+                        {activeStep < 4 ? (
+                          <button
+                            onClick={handleNextStep}
+                            className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold inline-flex items-center gap-1"
+                          >
+                            다음 단계 <ChevronRight className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setView('dashboard')}
+                            className="px-4 py-2.5 rounded-xl bg-stone-200 dark:bg-slate-800 text-xs font-bold"
+                          >
+                            대시보드로 돌아가기
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </main>
+                )}
+
+                {view === 'teacher' && (
+                  <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+                    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-stone-200 dark:border-slate-800 space-y-4 no-print">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h1 className="text-xl font-black text-emerald-950 dark:text-emerald-400">
+                            교사용 학습 통계 및 수업 지도 대시보드
+                          </h1>
+                          <p className="text-xs text-stone-500 mt-1">
+                            기기 내 등록된 모든 학생의 문제풀이 정답률·오답 문항 분석 및 A4 결과 리포트를 확인할 수 있습니다.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => window.print()}
+                            className="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                          >
+                            <Printer className="w-4 h-4" /> A4 리포트 인쇄 / PDF 저장
+                          </button>
+                          {!isTeacherGuest && (
+                            <button
+                              onClick={resetAllData}
+                              className="px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold"
+                            >
+                              내 데이터 초기화
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 pt-2 border-t border-stone-100 dark:border-slate-800">
+                        <button
+                          onClick={() => setTeacherTab('stats')}
+                          className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition ${
+                            teacherTab === 'stats'
+                              ? 'bg-emerald-800 text-white shadow-xs'
+                              : 'bg-stone-100 dark:bg-slate-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
+                          }`}
+                        >
+                          <BarChart3 className="w-4 h-4" /> 전체 학생 문제풀이 통계 분석
+                        </button>
+                        <button
+                          onClick={() => setTeacherTab('guide')}
+                          className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition ${
+                            teacherTab === 'guide'
+                              ? 'bg-emerald-800 text-white shadow-xs'
+                              : 'bg-stone-100 dark:bg-slate-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200'
+                          }`}
+                        >
+                          <BookOpen className="w-4 h-4" /> 수업 지도안 및 개별 포트폴리오
+                        </button>
+                      </div>
+                    </div>
+
+                    {teacherTab === 'stats' && teacherAnalytics && (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-stone-200 dark:border-slate-800">
+                            <div className="text-xs font-bold text-stone-500">참여 학생 수</div>
+                            <div className="text-2xl sm:text-3xl font-black text-emerald-800 dark:text-emerald-400 mt-1">
+                              {teacherAnalytics.totalStudents}<span className="text-sm font-bold text-stone-400 ml-1">명</span>
+                            </div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-stone-200 dark:border-slate-800">
+                            <div className="text-xs font-bold text-stone-500">평균 단원 완주율</div>
+                            <div className="text-2xl sm:text-3xl font-black text-blue-700 dark:text-blue-400 mt-1">
+                              {teacherAnalytics.avgCompletionRate}<span className="text-sm font-bold text-stone-400 ml-0.5">%</span>
+                            </div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-stone-200 dark:border-slate-800">
+                            <div className="text-xs font-bold text-stone-500">SOLVE 평균 정답률</div>
+                            <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1">
+                              {teacherAnalytics.avgAccuracy}<span className="text-sm font-bold text-stone-400 ml-0.5">%</span>
+                            </div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-stone-200 dark:border-slate-800">
+                            <div className="text-xs font-bold text-stone-500">가장 취약한 단원</div>
+                            {(() => {
+                              const validUnits = teacherAnalytics.unitStats.filter((u) => u.unitAccuracy !== null);
+                              const weakest = validUnits.sort((a, b) => a.unitAccuracy - b.unitAccuracy)[0];
+                              return weakest ? (
+                                <>
+                                  <div className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 mt-1 truncate">
+                                    {weakest.id}단원 ({weakest.unitAccuracy}%)
+                                  </div>
+                                  <div className="text-[11px] text-stone-400 mt-1 truncate">{weakest.title}</div>
+                                </>
+                              ) : (
+                                <div className="text-sm font-bold text-stone-400 mt-2">풀이 데이터 집계 전</div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+
+                        <section className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-stone-200 dark:border-slate-800 space-y-4">
+                          <h2 className="text-base font-black text-emerald-950 dark:text-emerald-300">
+                            📊 단원별 SOLVE 평균 정답률 및 완료 인원
+                          </h2>
+                          <div className="space-y-3">
+                            {teacherAnalytics.unitStats.map((u) => {
+                              const isSelected = selectedStatUnitId === u.id;
+                              const acc = u.unitAccuracy ?? 0;
+                              return (
+                                <div
+                                  key={u.id}
+                                  onClick={() => setSelectedStatUnitId(u.id)}
+                                  className={`p-3 rounded-xl border cursor-pointer transition ${
+                                    isSelected
+                                      ? 'border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30'
+                                      : 'border-stone-100 dark:border-slate-800 hover:border-stone-300'
+                                  }`}
+                                >
+                                  <div className="flex justify-between items-center text-xs font-bold mb-1.5">
+                                    <span>
+                                      <strong className="text-emerald-800 dark:text-emerald-400 mr-1.5">{u.id}단원</strong>
+                                      {u.title}
+                                    </span>
+                                    <div className="flex items-center gap-3">
+                                      <span className="text-stone-500">완료 {u.completedCount}/{teacherAnalytics.totalStudents}명</span>
+                                      <span className="font-mono font-extrabold">
+                                        {u.unitAccuracy === null ? '응답 없음' : `정답률 ${acc}%`}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="w-full h-3 bg-stone-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full ${acc >= 75 ? 'bg-emerald-700' : acc >= 50 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                                      style={{ width: `${acc}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+
+                        {(() => {
+                          const currentUnitStat = teacherAnalytics.unitStats.find((u) => u.id === selectedStatUnitId) || teacherAnalytics.unitStats[0];
+                          return (
+                            <section className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-stone-200 dark:border-slate-800 space-y-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 dark:border-slate-800 pb-3">
+                                <div>
+                                  <h2 className="text-base font-black text-emerald-950 dark:text-emerald-300">
+                                    🔍 {currentUnitStat.id}단원 문항별(1~10번) 정답률 및 오답 선지 분석
+                                  </h2>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                  {MISSIONS_DATA.map((m) => (
+                                    <button
+                                      key={m.id}
+                                      onClick={() => setSelectedStatUnitId(m.id)}
+                                      className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${
+                                        selectedStatUnitId === m.id ? 'bg-emerald-800 text-white' : 'bg-stone-100 dark:bg-slate-800'
+                                      }`}
+                                    >
+                                      {m.id}단원
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {currentUnitStat.questionStats.map((qs) => {
+                                  const rate = qs.rate ?? 0;
+                                  return (
+                                    <div key={qs.qIdx} className="p-4 rounded-xl bg-[#FAF8F5] dark:bg-slate-950 border border-stone-200 dark:border-slate-800 space-y-2.5">
+                                      <div className="flex items-start justify-between gap-2">
+                                        <p className="text-xs font-bold leading-snug line-clamp-2">{qs.questionText}</p>
+                                        <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-stone-200 text-stone-700">
+                                          {qs.rate === null ? '미응답' : `${rate}% (${qs.correct}/${qs.attempts}명)`}
+                                        </span>
+                                      </div>
+                                      <div className="grid grid-cols-5 gap-1.5 pt-1">
+                                        {['①', '②', '③', '④', '⑤'].map((label, optIdx) => {
+                                          const isAnswer = qs.correctIndex === optIdx;
+                                          const count = qs.optionCounts[optIdx];
+                                          return (
+                                            <div
+                                              key={optIdx}
+                                              className={`py-1.5 px-1 rounded-lg text-center border text-[11px] font-mono ${
+                                                isAnswer
+                                                  ? 'bg-emerald-800 text-white border-emerald-900 font-bold'
+                                                  : count > 0
+                                                  ? 'bg-rose-50 border-rose-300 text-rose-700 font-bold'
+                                                  : 'bg-white dark:bg-slate-900 border-stone-200 dark:border-slate-800 text-stone-400'
+                                              }`}
+                                            >
+                                              <div>{label} {isAnswer ? '정답' : ''}</div>
+                                              <div className="mt-0.5">{count}명</div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          );
+                        })()}
+
+                        <section className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-stone-200 dark:border-slate-800 space-y-4">
+                          <h2 className="text-base font-black text-emerald-950 dark:text-emerald-300">
+                            👩‍🎓 학생별 개별 학습 진도 및 단원별 점수 현황
+                          </h2>
+                          {teacherAnalytics.students.length === 0 ? (
+                            <div className="p-8 text-center rounded-xl bg-stone-50 dark:bg-slate-950 text-xs text-stone-500">
+                              아직 이 기기에서 로그인하여 학습한 학생 기록이 없습니다.
+                            </div>
+                          ) : (
+                            <div className="overflow-x-auto rounded-xl border border-stone-200 dark:border-slate-800">
+                              <table className="w-full text-xs text-center">
+                                <thead className="bg-stone-100 dark:bg-slate-800 font-extrabold">
+                                  <tr>
+                                    <th className="p-3 text-left">학번 / 이름</th>
+                                    <th className="p-3">완료 단원</th>
+                                    <th className="p-3">누적 XP</th>
+                                    <th className="p-3">SOLVE 정답률</th>
+                                    {MISSIONS_DATA.map((m) => (
+                                      <th key={m.id} className="p-2.5">{m.id}단원</th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-stone-200 dark:divide-slate-800">
+                                  {teacherAnalytics.students.map((st) => (
+                                    <tr key={st.key}>
+                                      <td className="p-3 text-left font-bold whitespace-nowrap">
+                                        <span className="font-mono text-emerald-800 mr-1.5">{st.studentId}</span>
+                                        {st.name}
+                                      </td>
+                                      <td className="p-3 font-extrabold">{st.completedUnits} / {MISSIONS_DATA.length}</td>
+                                      <td className="p-3 font-mono font-bold text-amber-600">{st.xp} XP</td>
+                                      <td className="p-3 font-mono font-extrabold">
+                                        {st.totalSolvedAnswered > 0 ? `${st.accuracy}% (${st.totalSolvedCorrect}/${st.totalSolvedAnswered})` : '-'}
+                                      </td>
+                                      {MISSIONS_DATA.map((m) => {
+                                        const mp = st.progress[m.id] || {};
+                                        const sc = mp.solveChoices || {};
+                                        const ansCount = Object.keys(sc).length;
+                                        const corrCount = Object.entries(sc).filter(([qi, a]) => m.steps.solve.questions[Number(qi)]?.correctIndex === a).length;
+                                        return (
+                                          <td key={m.id} className="p-2.5 font-mono">
+                                            {mp.completed ? (
+                                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">✓ {corrCount}/10</span>
+                                            ) : ansCount > 0 ? (
+                                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">{corrCount}/{ansCount}</span>
+                                            ) : (
+                                              <span className="text-stone-300">-</span>
+                                            )}
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </section>
+                      </div>
+                    )}
+
+                    {teacherTab === 'guide' && (
+                      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-stone-200 dark:border-slate-800 space-y-4">
+                        <div className="flex justify-between items-end border-b pb-3">
+                          <div>
+                            <span className="text-xs font-bold text-emerald-800">MATH QUEST · 중학교 3학년 수학 1~7단원 탐구 포트폴리오</span>
+                            <h2 className="text-xl font-black mt-0.5">학생 성명: {studentName}</h2>
+                          </div>
+                          <div className="text-right text-xs">
+                            <div>완료 단원: <strong>{stats.completedCount} / {MISSIONS_DATA.length}단원 ({stats.percent}%)</strong></div>
+                            <div>누적 XP: <strong>{stats.totalXP} XP</strong></div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          {MISSIONS_DATA.map((m) => {
+                            const mp = progress[m.id] || {};
+                            return (
+                              <div key={m.id} className="p-4 rounded-xl border border-stone-200 dark:border-slate-800 break-inside-avoid space-y-2">
+                                <div className="flex flex-wrap justify-between items-center gap-2">
+                                  <div className="font-extrabold text-sm">
+                                    [{m.part}] {m.title} <span className="text-xs font-normal text-stone-500">({m.concept})</span>
+                                  </div>
+                                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${mp.completed ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-100 text-stone-500'}`}>
+                                    {mp.completed ? `✓ 완료 (${mp.completedAt || ''})` : '미완료'}
+                                  </span>
+                                </div>
+                                <div className="grid sm:grid-cols-2 gap-3 text-xs bg-stone-50 dark:bg-slate-950 p-3 rounded-lg">
+                                  <div>
+                                    <div className="font-bold text-emerald-800 dark:text-emerald-400">🎯 수업 목표 및 핵심 발문</div>
+                                    <p className="mt-1 text-stone-600 dark:text-stone-300">{m.teacherGuide.goal}</p>
+                                  </div>
+                                  <div className="space-y-1 border-t sm:border-t-0 sm:border-l border-stone-200 dark:border-slate-800 pt-2 sm:pt-0 sm:pl-3">
+                                    <div className="font-bold">✍️ 학생 응답 요약</div>
+                                    <p>1단계(THINK): {mp.thinkChoice !== undefined ? `${mp.thinkChoice + 1}번` : '미응답'}</p>
+                                    <p>3단계(SOLVE): {Object.keys(mp.solveChoices || {}).length}/10문항 응답</p>
+                                    <p>5단계(REFLECT): {mp.reflectChoice !== undefined ? `${mp.reflectChoice + 1}번` : '미응답'}</p>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </main>
+                )}
+
+                {celebration && (
+                  <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-emerald-200 dark:border-emerald-800">
+                      <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-3xl">
+                        🏆
+                      </div>
+                      <h3 className="text-xl font-black text-emerald-950 dark:text-emerald-300">{celebration.title}</h3>
+                      <p className="text-sm text-stone-600 dark:text-stone-300">
+                        훌륭하게 수학 탐구를 마쳤습니다!
+                        <br />
+                        <strong className="text-emerald-700 dark:text-emerald-400 text-lg">+{celebration.xp} XP</strong>를 획득했습니다!
+                      </p>
+                      <button
+                        onClick={() => {
+                          setCelebration(null);
+                          setView('dashboard');
+                        }}
+                        className="w-full py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm"
+                      >
+                        대시보드에서 진행률 확인하기
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {showTeacherAuth && (
+              <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-stone-200 dark:border-slate-800">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400 flex items-center justify-center">
+                      <ShieldCheck className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-black text-emerald-950 dark:text-emerald-300">교사용 모드 인증</h3>
+                      <p className="text-xs text-stone-500">교사 전용 비밀번호를 입력해 주세요.</p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (teacherPwInput.trim() === '2026') {
+                        setShowTeacherAuth(false);
+                        setTeacherPwInput('');
+                        setTeacherPwError('');
+                        if (!currentUser) {
+                          setIsTeacherGuest(true);
+                          setCurrentUser({ studentId: 'TEACHER', name: '교사용' });
+                        }
+                        setView('teacher');
+                      } else {
+                        setTeacherPwError('교사 비밀번호가 일치하지 않습니다.');
+                      }
+                    }}
+                    className="space-y-3"
+                  >
+                    <input
+                      type="password"
+                      autoFocus
+                      value={teacherPwInput}
+                      onChange={(e) => {
+                        setTeacherPwError('');
+                        setTeacherPwInput(e.target.value);
+                      }}
+                      placeholder="비밀번호 4자리 입력"
+                      className="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-slate-700 bg-[#FAF8F5] dark:bg-slate-950 text-center font-mono text-lg tracking-widest focus:outline-none focus:border-emerald-700"
+                    />
+
+                    {teacherPwError && (
+                      <p className="text-xs font-bold text-rose-600 dark:text-rose-400 text-center">
+                        ⚠️ {teacherPwError}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowTeacherAuth(false);
+                          setTeacherPwInput('');
+                          setTeacherPwError('');
+                        }}
+                        className="py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-stone-600 dark:text-stone-300 text-xs font-bold"
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="submit"
+                        className="py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold"
+                      >
+                        확인
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
